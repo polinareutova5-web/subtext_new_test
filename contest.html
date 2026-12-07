@@ -956,6 +956,56 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
 #plus-btn:hover {transform:translateY(-4px) scale(1.04);filter:brightness(1.08)}
 #toast {box-shadow:0 16px 40px rgba(0,0,0,.3);backdrop-filter:blur(16px)}
 
+    .prize-section {
+      position: relative;
+      z-index: 1;
+      margin: 0 0 20px;
+      padding: 16px;
+      border: 1px solid rgba(255,215,0,.32);
+      border-radius: 16px;
+      background: rgba(0,0,0,.2);
+    }
+    .prize-section h3 {
+      margin: 0 0 12px;
+      color: #ffe28a;
+      text-align: center;
+      font: 700 1.15rem 'Playfair Display', Georgia, serif;
+    }
+    .prize-list {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .prize-item {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 9px;
+      border: 1px solid rgba(255,255,255,.2);
+      border-radius: 12px;
+      background: rgba(255,255,255,.07);
+      text-align: center;
+      color: #fff;
+    }
+    .prize-item img {
+      display: block;
+      width: 100%;
+      height: 128px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: rgba(255,255,255,.08);
+    }
+    .prize-item strong { font-size: .88rem; }
+    @media (max-width: 420px) {
+      .prize-section { padding: 10px; }
+      .prize-list { gap: 6px; }
+      .prize-item { padding: 6px; gap: 6px; }
+      .prize-item img { height: 94px; }
+      .prize-item strong { font-size: .75rem; }
+    }
+
 </style>
 </head>
 <body>
@@ -1057,6 +1107,23 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
         <button class="close-btn" data-close="rules-modal" aria-label="Закрыть">&times;</button>
         <h2 id="rules-title">❄ Правила зимнего конкурса</h2>
         <p class="subtitle">Winter Wish Contest от образовательной платформы Subtext</p>
+        <section class="prize-section" aria-labelledby="prize-title">
+          <h3 id="prize-title">🎁 Подарки победителям</h3>
+          <div class="prize-list">
+            <article class="prize-item prize-first">
+              <img src="https://i.imgur.com/7VsCZI5.jpeg" alt="Подарок за первое место" loading="lazy" />
+              <strong>🥇 1 место</strong>
+            </article>
+            <article class="prize-item prize-second">
+              <img src="https://i.imgur.com/b0pebAr.jpeg" alt="Подарок за второе место" loading="lazy" />
+              <strong>🥈 2 место</strong>
+            </article>
+            <article class="prize-item prize-third">
+              <img src="https://i.imgur.com/kCnWR48.jpeg" alt="Подарок за третье место" loading="lazy" />
+              <strong>🥉 3 место</strong>
+            </article>
+          </div>
+        </section>
         <div class="rules-copy" style="color:#e8f0e8;font-size:.9rem;line-height:1.6;position:relative;z-index:1">
           <p><strong>1. Как принять участие</strong><br>Нажмите красную кнопку «+» на карте и заполните форму письма Санте. Укажите имя, псевдоним или класс, напишите своё заветное желание, предложите оригинальную идею для урока английского языка и выберите оформление ёлочки.</p>
           <p><strong>2. Требования к заявке</strong><br>Все поля формы обязательны. Текст должен быть самостоятельным, доброжелательным и соответствовать тематике зимнего конкурса. Не отправляйте чужие работы, рекламу, оскорбления или материалы, нарушающие права других людей.</p>
@@ -1223,10 +1290,11 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
         'https://i.imgur.com/gcgKN7D.png',
         'https://i.imgur.com/Z10rCin.png'
       ];
-      // Оставлены три домика, чтобы карта не выглядела перегруженной.
+      // Новый домик размещён рядом с домиком в центральной части деревушки.
       const housePositions = [
         { x: 180, y: 1140, width: 285 },
         { x: 2200, y: 1145, width: 280 },
+        { x: 2505, y: 1160, width: 225, image: 'https://i.imgur.com/c3DBXpV.png' },
         { x: 3990, y: 1175, width: 205 }
       ];
       housePositions.forEach((pos, i) => {
@@ -1235,7 +1303,8 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
         el.style.left = pos.x + 'px';
         el.style.top = pos.y + 'px';
         el.style.width = pos.width + 'px';
-        el.innerHTML = `<img src="${houseImages[i % houseImages.length]}" alt="" draggable="false" />`;
+        const imageSrc = pos.image || houseImages[i % houseImages.length];
+        el.innerHTML = `<img src="${imageSrc}" alt="" draggable="false" />`;
         world.appendChild(el);
       });
     }
