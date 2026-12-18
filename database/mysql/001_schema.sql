@@ -195,6 +195,7 @@ CREATE TABLE IF NOT EXISTS homework_submissions (
   submitted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   reviewed_at DATETIME(6) NULL,
   teacher_feedback TEXT NULL,
+  UNIQUE KEY uq_homework_legacy (course_id, legacy_source, legacy_id),
   KEY idx_homework_student_date (student_id, submitted_at),
   CONSTRAINT fk_hw_student FOREIGN KEY (student_id) REFERENCES student_profiles(id),
   CONSTRAINT fk_hw_course FOREIGN KEY (course_id) REFERENCES course_catalog(id)
@@ -246,6 +247,7 @@ CREATE TABLE IF NOT EXISTS shop_orders (
   price INT NOT NULL DEFAULT 0,
   status VARCHAR(80) NOT NULL DEFAULT 'Новый',
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  UNIQUE KEY uq_order_legacy (course_id, legacy_id),
   KEY idx_orders_student_date (student_id, created_at),
   CONSTRAINT fk_order_student FOREIGN KEY (student_id) REFERENCES student_profiles(id),
   CONSTRAINT fk_order_course FOREIGN KEY (course_id) REFERENCES course_catalog(id),
@@ -255,7 +257,7 @@ CREATE TABLE IF NOT EXISTS shop_orders (
 CREATE TABLE IF NOT EXISTS notifications (
   id CHAR(36) PRIMARY KEY,
   course_id CHAR(36) NULL,
-  legacy_id VARCHAR(120) NULL,
+  legacy_id VARCHAR(120) NULL UNIQUE,
   title VARCHAR(255) NOT NULL,
   body TEXT NOT NULL,
   sound TINYINT(1) NOT NULL DEFAULT 1,
@@ -275,6 +277,7 @@ CREATE TABLE IF NOT EXISTS notification_recipients (
 
 CREATE TABLE IF NOT EXISTS support_messages (
   id CHAR(36) PRIMARY KEY,
+  legacy_id VARCHAR(120) NULL UNIQUE,
   student_id CHAR(36) NOT NULL,
   course_id CHAR(36) NULL,
   question TEXT NOT NULL,
