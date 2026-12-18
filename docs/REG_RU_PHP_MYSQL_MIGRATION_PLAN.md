@@ -315,3 +315,19 @@ The owner has authorized migration of both student and teacher workspaces and ha
 - Configure the actual database, private homework storage and mail sender on REG.RU.
 
 The legacy Apps Script source `222.js` is retained only as an audit/reference artifact in the repository. The new student, teacher and contest pages under `backend/public` are being detached from Apps Script. Do not delete source/audit artifacts until the new release has passed staging acceptance and the owner confirms the cutover.
+
+
+## 19. Teacher workspace management controls
+
+The PHP teacher workspace now includes structured, course-scoped operations for:
+- reviewing homework and saving feedback;
+- replying to support requests;
+- adding/editing/deleting lessons and materials;
+- adding/editing/archiving shop items;
+- adding/editing/deleting achievements;
+- updating per-course student progress, level and school rank;
+- creating/updating/deleting available individual slots and creating group slots (booked records are protected);
+- viewing orders and changing their status;
+- downloading private homework files through an authorization-checked endpoint.
+
+The previous arbitrary spreadsheet grid is intentionally not reproduced. The normalized database has typed fields and relations, and every operation checks the teacher's server-side course assignment. Some legacy edge cases (including the precise current teacher roster, group-booking edits, and complete historic data) still require source reconciliation and staging tests.
