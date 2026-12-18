@@ -1,24 +1,40 @@
 # REG.RU deployment package
 
-This directory is the public web root for the PHP/MySQL release. Upload the **contents** of `backend/public/` to the hosting website directory (not the `backend` folder itself). The hosting document root should point to that directory.
+The deployable web root is `backend/public/`. The **whole `backend/` folder** must be uploaded so that the directory structure remains:
 
-## Layout and private files
+```
+subtext/
+  backend/
+    app/                 # PHP code, NOT public
+    bin/                 # CLI utilities, NOT public
+    public/              # set this as the website document root
+      index.html
+      api/
+      student/
+    config.local.php     # private configuration, NOT public
+  database/
+    mysql/001_schema.sql # apply through phpMyAdmin; do not place under public
+```
 
-- Public pages and API: this directory.
-- PHP application code: `backend/app/` (must remain outside the public web root).
-- Local configuration: `backend/config.local.php` (must remain outside the public web root; copy from `backend/config.local.example.php`).
-- Database schema: `database/mysql/001_schema.sql` (do not upload to a public folder).
-- Private homework storage: a separate writable directory outside the public web root, e.g. `/home/<hosting-user>/subtext-private/homework`.
+In the REG.RU control panel, set the domain's document root to `.../subtext/backend/public`. Do not set it to `backend/` itself. If the hosting plan cannot change the document root, stop before uploading; we will adapt the layout without exposing `app/`, `bin/` or the configuration.
 
-The public pages are available at:
+## Public addresses
+
 - `/` — student login
 - `/teacher-login.html` — teacher login
 - `/contest.html` — Winter Wish Contest
+- `/lk.html` — student cabinet route
 
-The short root HTML files route to the corresponding pages in `/student/`.
+## Database setup (when staging is ready)
 
-## Important
+1. In REG.RU, create a **new empty MySQL database** and a separate database user with a strong password.
+2. In phpMyAdmin, select that database and import `database/mysql/001_schema.sql`.
+3. Copy `backend/config.local.example.php` to `backend/config.local.php` and enter the database host, database name, username and password in that file. Generate a private APP_KEY of at least 32 random characters. Never put the real config file under `public/` or commit it.
+4. Create a writable homework directory outside `public/` and set `HOMEWORK_STORAGE_PATH` to its absolute path.
+5. Enable HTTPS before testing login or the API.
 
-This package cannot operate until the MySQL database is created, the schema is applied, the protected PHP configuration is filled, and the allowed workbook exports are imported. Do not place `config.local.php`, SQL dumps, JSONL exports, CSV passwords, or homework files under the public directory.
+Do not use the production database for the first import. Do not disable the old site or change DNS until the staging checks pass.
 
-Do not disable the old hosting deployment or change DNS until staging acceptance is complete. The repository does not have access to the REG.RU control panel, so no database or hosting changes have been made automatically.
+## What this repository cannot do automatically
+
+The repository connection can update source code and run CI, but it cannot sign in to the REG.RU hosting panel or create a hosting database. No real database, hosting files or DNS have been changed. When the code is ready, I will give you the exact values/fields to enter in the panel; do not send passwords or private hosting credentials in chat.
