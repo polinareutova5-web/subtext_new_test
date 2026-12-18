@@ -178,7 +178,7 @@ function cabinetPayload(array $student, array $enrollments): array {
         'user'=>[
             'id'=>$student['legacy_id'],'username'=>$student['display_name'],'avatarUrl'=>$student['avatar_url'] ?? '',
             'coins'=>(int)$student['coins'],'lessonsRemaining'=>$student['lessons_remaining'],
-            'courses'=>$courses,'levels'=>$levels,'progress'=>$progressByCourse,'progressByCourse'=>$progressByCourse,'ranks'=>$ranks,'link'=>''
+            'courses'=>$courses,'levels'=>$levels,'progress'=>$progressByCourse,'progressByCourse'=>$progressByCourse,'ranks'=>$ranks,'link'=>$student['legacy_lesson_link'] ?? '', 'schedule'=>$student['legacy_schedule_text'] ?? ''
         ],
         'progress'=>$progress,'lessons'=>$lessons,'materials'=>$materials,'shop'=>$shop,'achievements'=>$achievements,
         'schedule'=>$schedule,'notifications'=>$notifications
