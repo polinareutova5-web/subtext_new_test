@@ -48,7 +48,7 @@ jobs:
           python - <<'PY'
           import re
           html = open('backend/public/student/index.html', encoding='utf-8').read()
-          blocks = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
+          blocks = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
           inline = [block for block in blocks if block.strip()]
           assert inline, 'No inline login script found'
           open('/tmp/subtext-student-login.js', 'w', encoding='utf-8').write('\n'.join(inline))
