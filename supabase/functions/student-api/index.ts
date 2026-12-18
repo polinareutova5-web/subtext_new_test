@@ -244,14 +244,12 @@ Deno.serve(async (req) => {
     }
 
     if (action === "buy_item") {
-      const itemIndex=Number(input.lessonNum ?? params.get("lessonNum"));
-      const course=cleanCourse(input.course || params.get("course"));
-      const courseEnrollment=activeEnrollments.find((e:any)=>e.course_catalog?.code===course);
-      if(!courseEnrollment || !Number.isInteger(itemIndex) || itemIndex<0) return reply(req,fail("Некорректный товар"),400);
-      const {data:items,error:itemsError}=await admin.from("shop_items").select("id").eq("teacher_id",courseEnrollment.teacher_id).eq("course_id",courseEnrollment.course_id).eq("is_active",true).order("created_at");
-      if(itemsError) throw itemsError;
-      if(!items?.[itemIndex]) return reply(req,fail("Товар не найден"),404);
-      const {data,error}=await userDb.rpc("student_purchase_shop_item",{p_item_id:items[itemIndex].id});
+      const itemId=String(input.itemId || params.get("itemId") || "");
+      if(!itemId) return reply(req,fail("Не выбран товар"),400);
+      const {data:item,error:itemError}=await admin.from("shop_items").select("id,teacher_id,course_id").eq("id",itemId).eq("is_active",true).maybeSingle();
+      if(itemError) throw itemError;
+      if(!item || !activeEnrollments.some((e:any)=>e.teacher_id===item.teacher_id && e.course_id===item.course_id)) return reply(req,fail("Товар не найден"),404);
+      const {data,error}=await userDb.rpc("student_purchase_shop_item",{p_item_id:item.id});
       if(error) return reply(req,fail(error.message,409),409);
       return reply(req,{success:true,purchase:data});
     }
