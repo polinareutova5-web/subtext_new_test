@@ -1,0 +1,82 @@
+# PHP + MySQL backend (student-cabinet phase)
+
+This folder contains the first implementation of the replacement backend. It is staging code only: it has not been deployed and does not replace the live Google Apps Script/Supabase configuration.
+
+## Current scope
+
+- Student ID + individual password authentication.
+- Forced password change on first login.
+- Opaque server-side sessions stored as token hashes.
+- Student-only API responses scoped to the authenticated student's active enrolments.
+- Cabinet payload, notifications, support, slots, group bookings, homework submission and shop purchase actions.
+- Teacher cabinet migration is deliberately deferred. Teacher-owned content records remain in the shared schema so the later teacher phase can manage them.
+
+## Requirements
+
+- PHP 8.2+ (8.2 is the initial CI target).
+- PHP extensions: PDO, pdo_mysql, mbstring, fileinfo, zip.
+- MySQL 8.0.16+ with InnoDB and CHECK constraint support.
+- HTTPS enabled for all sign-in and cabinet traffic.
+- Homework storage directory outside the public document root.
+
+## Deployment layout
+
+Configure the website's document root to backend/public/ for the staging copy. The existing production site's document root must not be changed during this phase.
+
+The only public API entry point is /api/index.php.
+
+Keep backend/app/, backend/.env, SQL dumps, logs and homework files outside the public document root. Do not upload the database migration folder into a publicly browsable directory.
+
+## Configuration
+
+Copy .env.example to a protected configuration source outside the public root, or set the variables through the hosting control panel. The PHP bootstrap reads process environment variables; it does not parse .env files.
+
+Required values:
+- APP_KEY: at least 32 random bytes; keep private and stable.
+- DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD.
+- HOMEWORK_STORAGE_PATH: private writable folder outside public/.
+
+Never commit real secrets. Use a dedicated least-privilege MySQL application account, not the database owner account.
+
+## Database setup
+
+Create an empty staging database and apply database/mysql/001_schema.sql.
+
+Do not run this against a live database. The schema creates the student cabinet's normalized records, teacher-owned source records, authentication/session tables, import staging and audit log. It intentionally does not create real student or teacher accounts.
+
+## Student account provisioning
+
+Do not import passwords from the legacy Google Sheets Доступ sheet. Students will receive individual random temporary passwords, represented in the database only by PHP password hashes, and must set their own password on first login. The secure provisioning/export workflow is a separate migration step and must avoid committing or retaining a plaintext password list.
+
+## API contract
+
+All requests use same-origin /api/index.php.
+
+- POST { action: "login", id, password } — creates an HttpOnly session cookie.
+- POST { action: "change_password", password } — changes the password and rotates the session.
+- POST { action: "logout" } — revokes the current session.
+- GET ?action=get_cabinet — current student's cabinet payload.
+- GET/POST ?action=... — notification, support, slot, booking, homework and shop actions.
+
+The authenticated student ID is always resolved from the session. A browser-supplied userId is never used to authorize access.
+
+## Current implementation limits
+
+- No database has been provisioned or populated.
+- No legacy workbook importer has been run against MySQL.
+- The current student HTML/JS still points at the existing Supabase adapter and must not be pointed at this backend until the parity test and frontend adapter switch are complete.
+- Teacher-side record creation/editing endpoints are not part of this phase.
+- Homework file storage requires a private writable path and the PHP ZIP extension for DOCX/PPTX content validation.
+- Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
+
+## Verification gates before cutover
+
+1. Apply schema to a disposable staging MySQL database.
+2. Provision synthetic test accounts only.
+3. Verify login, first-login password change, logout, session expiry and rate limiting.
+4. Verify student A cannot read or mutate student B's profile, homework, notifications, support, slots or orders.
+5. Verify concurrent bookings cannot double-book an individual slot or exceed group capacity.
+6. Verify coin deduction and order creation are atomic.
+7. Verify all student-cabinet sections against representative imported staging records.
+8. Compare screenshots and interactions with the current production cabinet; no intentional visual redesign.
+9. Test on the actual REG.RU hosting plan before production deployment.
