@@ -1146,7 +1146,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
   <div id="toast"></div>
 
   <script>
-    const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwM_4bV2m8x30PEVe13CTn4QZDGFnCmkWPG1qkucpJJfVaGUeBXMl71lo95x6ZKhzor/exec';
+    const CONTEST_API_URL = 'api/contest.php';
 
     const TREE_STYLES = [
       { id: 'pine',    src: 'https://i.imgur.com/mdVlYNq.png', name: 'Pine' },
@@ -1204,7 +1204,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
       setupSanta();
       centerMap();
 
-      isConfigured = GOOGLE_SCRIPT_URL && GOOGLE_SCRIPT_URL.includes('script.google.com');
+      isConfigured = true;
 
       if (!isConfigured) {
         statusDot.className = 'err';
@@ -1498,7 +1498,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
       document.getElementById('map-status').textContent = 'Checking the North Pole post…';
 
       try {
-        const res = await fetch(GOOGLE_SCRIPT_URL + '?action=list&t=' + Date.now(), {
+        const res = await fetch(CONTEST_API_URL + '?action=list&t=' + Date.now(), {
           method: 'GET',
           redirect: 'follow'
         });
@@ -1608,7 +1608,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
 
       document.getElementById('plus-btn').addEventListener('click', () => {
         if (!isConfigured) {
-          showToast('Please set GOOGLE_SCRIPT_URL first');
+          showToast('The contest service is temporarily unavailable');
           return;
         }
         document.getElementById('wish-form').reset();
@@ -1667,7 +1667,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
         };
 
         try {
-          await sendToGoogle(payload);
+          await sendToContest(payload);
 
           trees.push({
             id: 'local_' + Date.now(),
@@ -1695,7 +1695,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
       });
     }
 
-    async function sendToGoogle(data) {
+    async function sendToContest(data) {
       if (!document.getElementById('data-consent').checked) {
         throw new Error('Personal-data consent is required');
       }
