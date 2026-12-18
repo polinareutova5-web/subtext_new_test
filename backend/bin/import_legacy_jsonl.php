@@ -14,10 +14,20 @@ $inputPath=$argv[1]; $defaultCourse=normalizeCourse($argv[2]); $apply=in_array('
 if(!is_file($inputPath)||!is_readable($inputPath)){fwrite(STDERR,"JSONL file is not readable.\n");exit(2);}
 
 function val(array $p, array $names, int $column, mixed $fallback=null): mixed {
-    foreach($names as $name){if(array_key_exists($name,$p) && $p[$name]!==null && $p[$name]!=='')return $p[$name];}
+    $normalize=static fn(string $value): string => preg_replace('/[^a-zа-яё0-9]/u','',mb_strtolower(trim($value))) ?? '';
+    $wanted=array_fill_keys(array_map($normalize,$names),true);
+    foreach($p as $key=>$value){
+        if($key==='_columns' || str_starts_with((string)$key,'_column_'))continue;
+        if(isset($wanted[$normalize((string)$key)]) && $value!==null && $value!=='')return $value;
+    }
+    if(isset($p['_columns']) && is_array($p['_columns']) && array_key_exists($column,$p['_columns'])){
+        $value=$p['_columns'][$column];
+        if($value!==null && $value!=='')return $value;
+    }
     $key='_column_'.($column+1);
     return array_key_exists($key,$p) && $p[$key]!==null && $p[$key]!=='' ? $p[$key] : $fallback;
 }
+
 function listValues(mixed $value): array {
     return array_values(array_unique(array_filter(array_map('trim',preg_split('/[\\r\\n,;|]+/',(string)$value) ?: []),fn($v)=>$v!=='')));
 }
