@@ -120,6 +120,6 @@ jobs:
           rm -f /tmp/subtext-ci-passwords.csv /tmp/subtext-ci-reset.csv
       - name: Check required migration tables
         run: |
-          for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions legacy_homework_archive shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages support_message_recipients auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging; do
+          for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions legacy_homework_archive shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages support_message_recipients auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging contest_wishes contest_rate_limits; do
             grep -q "CREATE TABLE IF NOT EXISTS $table" database/mysql/001_schema.sql
           done
