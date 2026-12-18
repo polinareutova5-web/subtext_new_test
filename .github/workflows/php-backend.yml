@@ -13,6 +13,8 @@ on:
     paths:
       - "backend/**"
       - "database/mysql/**"
+      - "scripts/export_legacy_workbooks_jsonl.py"
+      - "scripts/test_export_legacy_workbooks_jsonl.py"
       - ".github/workflows/php-backend.yml"
 
 jobs:
