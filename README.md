@@ -343,3 +343,11 @@ The selected target is PHP + MySQL on REG.RU. The isolated student staging copy 
 - [Student cabinet feature-parity checklist](docs/STUDENT_CABINET_PARITY_CHECKLIST.md)
 - [PHP backend setup, import and test instructions](backend/README.md)
 - [Student staging copy notes](backend/public/student/README.md)
+
+
+## Новая версия PHP + MySQL
+
+Основная сборка для переноса на REG.RU находится в `backend/public/`; инструкции по структуре размещения и созданию новой базы:
+- `backend/public/DEPLOYMENT_README.md`
+- `docs/REG_RU_DATABASE_SETUP_FOR_OWNER.md`
+- `docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md`
