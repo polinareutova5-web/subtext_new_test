@@ -207,11 +207,11 @@ function runAction(string $action, array $input, array $student, array $enrollme
         }catch(Throwable $e){$pdo->rollBack();throw $e;}
         $emailSent=false;
         if(function_exists('mail')){
-            $to=envValue('SUPPORT_EMAIL_TO','subtextschool@gmail.com');
+            $to=appConfig()['support_email_to'];
             $subject='Новое обращение Subtext · ученик '.$student['legacy_id'];
             $body="Новое сообщение в техподдержку Subtext.\n\nID ученика: ".$student['legacy_id']."\nИмя: ".$student['display_name']."\nДата: ".gmdate('d.m.Y H:i:s')." UTC\n\nСообщение:\n".$message;
             $headers=['Content-Type: text/plain; charset=UTF-8'];
-            $from=envValue('SUPPORT_EMAIL_FROM');
+            $from=appConfig()['support_email_from'];
             if($from)$headers[]='From: '.$from;
             try{$emailSent=mail($to,$subject,$body,implode("\r\n",$headers));}catch(Throwable $e){error_log('Subtext support email failed: '.$e->getMessage());}
         }
