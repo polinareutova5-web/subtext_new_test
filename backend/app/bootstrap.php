@@ -231,14 +231,12 @@ function activeEnrollments(string $studentId, ?string $courseCode = null): array
 }
 
 function normalizeCourse(string $course): string {
-    $course = mb_strtolower(trim($course));
-    return $course === 'español' ? 'spanish' : $course;
-}
-
-function enrollmentPairs(array $enrollments): array {
-    $pairs = [];
-    foreach ($enrollments as $e) $pairs[$e['teacher_id'].'|'.$e['course_id']] = true;
-    return $pairs;
+    $normalized=mb_strtolower(trim($course));
+    if($normalized==='')return '';
+    $q=db()->prepare('SELECT c.code FROM course_aliases a JOIN course_catalog c ON c.id=a.course_id WHERE a.alias_normalized=? LIMIT 1');
+    $q->execute([$normalized]);
+    $canonical=$q->fetchColumn();
+    return $canonical?(string)$canonical:$normalized;
 }
 
 function audit(?string $accountId, string $action, string $entityType, ?string $entityId = null, array $metadata = []): void {
