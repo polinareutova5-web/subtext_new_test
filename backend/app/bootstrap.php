@@ -146,18 +146,16 @@ function currentStudent(bool $allowPasswordChange = false): array {
 }
 
 function activeEnrollments(string $studentId, ?string $courseCode = null): array {
-    $sql = 'SELECT e.id AS enrollment_id, e.teacher_id, e.course_id, c.code AS course_code,
-                   c.name AS course_name, t.display_name AS teacher_name
-            FROM enrollments e
-            JOIN course_catalog c ON c.id=e.course_id
-            JOIN teacher_profiles t ON t.id=e.teacher_id
-            WHERE e.student_id=? AND e.status="active"';
+    $sql = 'SELECT sc.id AS enrollment_id, sc.student_id, sc.course_id, c.code AS course_code, c.name AS course_name
+            FROM student_courses sc
+            JOIN course_catalog c ON c.id=sc.course_id
+            WHERE sc.student_id=? AND sc.status="active"';
     $args = [$studentId];
     if ($courseCode !== null && $courseCode !== '') {
         $sql .= ' AND c.code=?';
         $args[] = normalizeCourse($courseCode);
     }
-    $sql .= ' ORDER BY c.sort_order, t.display_name';
+    $sql .= ' ORDER BY c.sort_order, c.name';
     $stmt = db()->prepare($sql);
     $stmt->execute($args);
     return $stmt->fetchAll();
