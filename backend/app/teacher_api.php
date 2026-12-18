@@ -187,7 +187,7 @@ function teacherApi(string $action,array $input): never {
         if(!$courseIds)jsonResponse(['success'=>true,'lessons'=>[],'materials'=>[],'shop'=>[],'achievements'=>[]]);
         $q=db()->prepare('SELECT l.id,l.lesson_number,l.title,l.lesson_url,l.homework_url,l.subject_label,c.code AS course FROM lessons l JOIN course_catalog c ON c.id=l.course_id WHERE l.'.$filter.' ORDER BY c.sort_order,l.lesson_number');$q->execute($courseIds);$lessons=$q->fetchAll();
         $q=db()->prepare('SELECT m.id,m.title,m.url,m.category,m.sort_order,c.code AS course FROM materials m JOIN course_catalog c ON c.id=m.course_id WHERE m.'.$filter.' ORDER BY c.sort_order,m.sort_order');$q->execute($courseIds);$materials=$q->fetchAll();
-        $q=db()->prepare('SELECT i.id,i.title,i.description,i.price,i.is_active,c.code AS course FROM shop_items i JOIN course_catalog c ON c.id=i.course_id WHERE i.'.$filter.' ORDER BY c.sort_order,i.created_at DESC');$q->execute($courseIds);$shop=$q->fetchAll();
+        $q=db()->prepare('SELECT i.id,i.title,i.description,i.price,i.is_active,c.code AS course FROM shop_items i JOIN course_catalog c ON c.id=i.course_id WHERE i.'.$filter.' AND i.is_active=1 ORDER BY c.sort_order,i.created_at DESC');$q->execute($courseIds);$shop=$q->fetchAll();
         $q=db()->prepare('SELECT a.id,a.title,a.description,a.image_url,c.code AS course FROM achievements a JOIN course_catalog c ON c.id=a.course_id WHERE a.'.$filter.' ORDER BY c.sort_order,a.title');$q->execute($courseIds);$achievements=$q->fetchAll();
         jsonResponse(['success'=>true,'lessons'=>$lessons,'materials'=>$materials,'shop'=>$shop,'achievements'=>$achievements]);
     }
