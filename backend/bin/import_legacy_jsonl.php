@@ -215,11 +215,16 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         return;
     }
     if($sheet==='ДЗ'||$sheet==='Ответы на форму (1)'){
-        $user=(string)val($p,['userId','user_id','student_id'],0,'');$sid=studentId($pdo,$user);if(!$sid)return;
-        $text=(string)val($p,['text','comment','ответ','домашнее задание'],2,'');$submitted=dateTimeValue(val($p,['submittedAt','submitted_at','Дата','timestamp'],3,'')) ?: gmdate('Y-m-d H:i:s');
-        $lesson=(string)val($p,['lessonNum','lesson_number','урок'],4,'Архив');$status=(string)val($p,['status','Статус'],5,'Выполнено');
-        $fileName=(string)val($p,['fileName','file_name'],6,'');$fileUrl=(string)val($p,['fileUrl','file_url','url'],7,'');
-        $source=$sheet==='ДЗ'?'ДЗ':'Ответы на форму (1)';
+        $archive=$sheet==='Ответы на форму (1)';
+        $user=(string)val($p,$archive?['userId','user_id','student_id','ID ученика']:['userId','user_id','student_id'], $archive?2:0,'');
+        $sid=studentId($pdo,$user);if(!$sid)return;
+        $text=(string)val($p,$archive?['text','comment','Комментарий']:['text','comment','ответ','домашнее задание'],$archive?4:2,'');
+        $submitted=dateTimeValue(val($p,$archive?['submittedAt','submitted_at','Дата','timestamp','Отметка времени']:['submittedAt','submitted_at','Дата','timestamp'],$archive?0:3,'')) ?: gmdate('Y-m-d H:i:s');
+        $lesson=(string)val($p,$archive?['lessonNum','lesson_number','урок','Номер урока']:['lessonNum','lesson_number','урок'],$archive?3:4,$archive?'Архив':'');
+        $status=(string)val($p,['status','Статус'],$archive?5:5,$archive?'Архив':'На проверке');
+        $fileName=(string)val($p,['fileName','file_name'],$archive?6:6,'');
+        $fileUrl=(string)val($p,$archive?['fileUrl','file_url','url','Файл с ДЗ']:['fileUrl','file_url','url'],$archive?5:7,'');
+        $source=$archive?'Ответы на форму (1)':'ДЗ';
         if($sheet==='Ответы на форму (1)'){
             $duplicate=$pdo->prepare('SELECT id FROM homework_submissions WHERE student_id=? AND course_id=? AND lesson_number=? AND submitted_at=? AND COALESCE(comment,"")=? LIMIT 1');
             $duplicate->execute([$sid,$cid,$lesson,$submitted,$text]);
