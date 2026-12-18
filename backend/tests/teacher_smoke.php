@@ -75,4 +75,46 @@ $logout=teacherRequest(['action'=>'teacher_logout'],$cookies,$cookies['subtext_c
 teacherAssert($logout['status']===200,'Teacher logout failed.');
 $after=teacherRequest(['action'=>'teacher_get_dashboard'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($after['status']===401,'Teacher session was not revoked.');
+
+// Ordinary teachers must never reach the administration endpoints.
+$teacherAgain=teacherRequest(['action'=>'teacher_login','login'=>$login,'password'=>$password]);
+teacherAssert($teacherAgain['status']===200,'Teacher relogin failed.');
+$teacherCookies=$teacherAgain['cookies'];
+$teacherAdminDenied=teacherRequest(['action'=>'teacher_admin_get_overview'],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherAdminDenied['status']===403,'A regular teacher must not access admin tools.');
+teacherRequest(['action'=>'teacher_logout'],$teacherCookies,$teacherCookies['subtext_csrf']);
+
+// Create a synthetic owner to verify the complete administration workflow.
+$ownerTeacherId=uuid();$ownerAccountId=uuid();$ownerLogin='owner-smoke';$ownerPassword='Temporary-Owner-Password';
+db()->prepare('INSERT INTO teacher_profiles(id,display_name,legacy_login,role) VALUES(?,?,?,"owner")')
+ ->execute([$ownerTeacherId,'Synthetic Owner',$ownerLogin]);
+db()->prepare('INSERT INTO auth_accounts(id,login_normalized,password_hash,account_type,teacher_id,must_change_password,is_active) VALUES(?,?,?,"owner",?,0,1)')
+ ->execute([$ownerAccountId,$ownerLogin,password_hash($ownerPassword,PASSWORD_DEFAULT),$ownerTeacherId]);
+$ownerLoginResponse=teacherRequest(['action'=>'teacher_login','login'=>$ownerLogin,'password'=>$ownerPassword]);
+teacherAssert($ownerLoginResponse['status']===200,'Owner login failed.');
+$ownerCookies=$ownerLoginResponse['cookies'];$ownerCsrf=$ownerCookies['subtext_csrf'];
+$overview=teacherRequest(['action'=>'teacher_admin_get_overview'],$ownerCookies,$ownerCsrf);
+teacherAssert($overview['status']===200&&count($overview['data']['courses']??[])>=1,'Admin overview failed.');
+$newCourse=teacherRequest(['action'=>'teacher_admin_create_course','code'=>'ci-admin-course','name'=>'CI Admin Course'],$ownerCookies,$ownerCsrf);
+teacherAssert($newCourse['status']===200&&($newCourse['data']['course']['code']??'')==='ci-admin-course','Admin course creation failed.');
+$newStudent=teacherRequest(['action'=>'teacher_admin_create_student','legacyId'=>'admin-student-smoke','displayName'=>'Synthetic Admin Student','courseCodes'=>['english','ci-admin-course']],$ownerCookies,$ownerCsrf);
+teacherAssert($newStudent['status']===200&&strlen((string)($newStudent['data']['temporaryPassword']??''))>=32,'Admin student creation or one-time password failed.');
+$newStudentId=(string)$newStudent['data']['student']['id'];
+$studentAccount=db()->prepare('SELECT a.password_hash,a.must_change_password,s.legacy_id FROM auth_accounts a JOIN student_profiles s ON s.id=a.student_id WHERE a.student_id=?');
+$studentAccount->execute([$newStudentId]);$studentAuth=$studentAccount->fetch();
+teacherAssert($studentAuth&&password_verify($newStudent['data']['temporaryPassword'],$studentAuth['password_hash'])&&(int)$studentAuth['must_change_password']===1,'New student account was not securely provisioned.');
+$newTeacher=teacherRequest(['action'=>'teacher_admin_create_teacher','login'=>'admin-created-teacher','displayName'=>'Synthetic Admin-Created Teacher','role'=>'teacher','courseCodes'=>['english']],$ownerCookies,$ownerCsrf);
+teacherAssert($newTeacher['status']===200&&strlen((string)($newTeacher['data']['temporaryPassword']??''))>=32,'Admin teacher account creation failed.');
+$newAdmin=teacherRequest(['action'=>'teacher_admin_create_teacher','login'=>'admin-created-admin','displayName'=>'Synthetic Admin','role'=>'admin','courseCodes'=>[]],$ownerCookies,$ownerCsrf);
+teacherAssert($newAdmin['status']===200,'Owner should be able to create an administrator.');
+$enrol=teacherRequest(['action'=>'teacher_admin_enroll_student','studentId'=>$newStudentId,'courseCode'=>'physics'],$ownerCookies,$ownerCsrf);
+teacherAssert($enrol['status']===200,'Admin student course assignment failed.');
+$enrolCheck=db()->prepare('SELECT COUNT(*) FROM student_courses sc JOIN course_catalog c ON c.id=sc.course_id WHERE sc.student_id=? AND c.code="physics" AND sc.status="active"');
+$enrolCheck->execute([$newStudentId]);teacherAssert((int)$enrolCheck->fetchColumn()===1,'Admin course assignment was not stored.');
+$adminTeacherLogin=teacherRequest(['action'=>'teacher_login','login'=>'admin-created-admin','password'=>$newAdmin['data']['temporaryPassword']]);
+teacherAssert($adminTeacherLogin['status']===200,'New administrator could not sign in.');
+$adminCookies=$adminTeacherLogin['cookies'];
+$adminCannotCreateAdmin=teacherRequest(['action'=>'teacher_admin_create_teacher','login'=>'forbidden-admin','displayName'=>'Forbidden Admin','role'=>'admin','courseCodes'=>[]],$adminCookies,$adminCookies['subtext_csrf']);
+teacherAssert($adminCannotCreateAdmin['status']===403,'Only the owner may create administrators.');
+
 echo "Teacher API authorization smoke test passed.\n";
