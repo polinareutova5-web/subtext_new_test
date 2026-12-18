@@ -24,6 +24,13 @@ for name in ("index.html", "lk.html"):
 original_js = (ROOT / "subtext.js").read_text(encoding="utf-8")
 staged_js = (STAGING / "subtext.js").read_text(encoding="utf-8")
 staged_js = staged_js.replace("// PHP API supplies normalized schedule rows; prefer them over the", "// New Supabase API supplies normalized schedule rows; prefer them over the")
+staged_js = staged_js.replace('  if (sectionId === "submission") loadHomeworkHistory();\n', "")
+staged_js = staged_js.replace('    loadHomeworkHistory();\n  } catch (err) {', '  } catch (err) {')
+history_start = staged_js.find("\\nasync function loadHomeworkHistory()")
+history_end = staged_js.find("\\n// ================= СЛОТЫ", history_start)
+if history_start >= 0 and history_end > history_start:
+    staged_js = staged_js[:history_start] + staged_js[history_end:]
+
 marker = "function escapeHtml"
 load_marker = "// ================= LOAD DATA ================="
 cabinet_marker = "async function loadCabinet()"
