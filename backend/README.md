@@ -14,7 +14,7 @@ This folder contains the first implementation of the replacement backend. It is 
 ## Requirements
 
 - PHP 8.2+ (8.2 is the initial CI target).
-- PHP extensions: PDO, pdo_mysql, mbstring, fileinfo, zip.
+- PHP extensions: mysqli, mbstring, fileinfo, zip (the code uses mysqli to match the documented REG.RU environment).
 - MySQL 8.0.16+ with InnoDB and CHECK constraint support.
 - HTTPS enabled for all sign-in and cabinet traffic.
 - Homework storage directory outside the public document root.
