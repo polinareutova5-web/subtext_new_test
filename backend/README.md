@@ -94,6 +94,6 @@ The authenticated student ID is always resolved from the session. A browser-supp
 4. Provision student accounts after the normalized student profiles have been imported:
    `php backend/bin/provision_student_accounts.php /private/student-initial-passwords.csv`
 
-The exporter allowlists student, progress, support, notification and course-operation sheets. It never exports the CRM notebook or accounting sheet. For the teacher access sheet, it exports only legacy login, display name, subject permissions and access level; it never includes the plaintext password column. The importer stores raw allowlisted rows in private staging and transforms the known fields into MySQL relations. It is designed to be re-runnable using legacy row keys.
+The exporter allowlists only student, progress, support, notification and course-operation sheets. It excludes the entire Доступ sheet, the private CRM notebook and the accounting sheet. The importer independently rejects any JSONL containing Доступ, База данных учеников or Бухгалтерия. The importer stores raw allowlisted rows in private staging and transforms the known fields into MySQL relations. It is designed to be re-runnable using legacy row keys.
 
 Do not commit the private JSONL export or the temporary-password CSV. Keep them outside the repository and public document root, transfer credentials through a controlled channel, then securely delete the temporary export. Do not use production data until the staging importer has been validated and the old teacher workflow bridge is ready.
