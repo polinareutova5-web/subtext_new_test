@@ -9,7 +9,7 @@ This folder contains the first implementation of the replacement backend. It is 
 - Opaque server-side sessions stored as token hashes.
 - Student-only API responses scoped to the authenticated student's active enrolments.
 - Cabinet payload, notifications, support, slots, group bookings, homework submission and shop purchase actions.
-- Teacher cabinet migration is deliberately deferred. Teacher-owned content records remain in the shared schema so the later teacher phase can manage them.
+- Teacher cabinet redesign is deliberately deferred. Student-to-course access and teacher-to-course permissions are stored separately; no teacher/student pairing is guessed from a subject.
 
 ## Requirements
 
@@ -42,11 +42,11 @@ Never commit real secrets. Use a dedicated least-privilege MySQL application acc
 
 Create an empty staging database and apply database/mysql/001_schema.sql.
 
-Do not run this against a live database. The schema creates the student cabinet's normalized records, teacher-owned source records, authentication/session tables, import staging and audit log. It intentionally does not create real student or teacher accounts.
+Do not run this against a live database. The schema creates the student cabinet's normalized course-based records, teacher course permissions, authentication/session tables, import staging and audit log. It intentionally does not create real student or teacher accounts.
 
 ## Student account provisioning
 
-Do not import passwords from the legacy Google Sheets Доступ sheet. Students will receive individual random temporary passwords, represented in the database only by PHP password hashes, and must set their own password on first login. The secure provisioning/export workflow is a separate migration step and must avoid committing or retaining a plaintext password list.
+Do not import passwords from the legacy Google Sheets Доступ sheet. Students will receive individual random temporary passwords, represented in the database only by PHP password hashes, and must set their own password on first login. The CLI provisioning utility creates individual random temporary passwords, stores only password hashes in MySQL, and writes a one-time export to an absolute path outside the public web root with restrictive file permissions. Distribute it securely and delete it immediately after delivery; never commit it.
 
 ## API contract
 
@@ -63,7 +63,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 ## Current implementation limits
 
 - No database has been provisioned or populated.
-- No legacy workbook importer has been run against MySQL.
+- No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
 - The current student HTML/JS still points at the existing Supabase adapter and must not be pointed at this backend until the parity test and frontend adapter switch are complete.
 - Teacher-side record creation/editing endpoints are not part of this phase.
 - Homework file storage requires a private writable path and the PHP ZIP extension for DOCX/PPTX content validation.
