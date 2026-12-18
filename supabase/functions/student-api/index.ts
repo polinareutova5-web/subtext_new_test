@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       const courses = [...new Set(activeEnrollments.map((e: any) => e.course_catalog?.code).filter(Boolean))];
       const current = selected[0] as any;
       const schedule = scheduleRows.map((s: any) => ({ date: s.starts_at, time: "", title: s.title || "Занятие", course: selected.find((e: any) => e.id === s.enrollment_id)?.course_catalog?.code || "", link: s.description || "" }));
-      const notifications = notificationRows.filter((n: any) => !n.course_id || courseIds.includes(n.course_id)).filter((n: any) => recipientRows.some((r: any) => r.notification_id === n.id));
+      const notifications = notificationRows.filter((n: any) => (!n.course_id || selected.some((e: any) => e.teacher_id === n.teacher_id && e.course_id === n.course_id))).filter((n: any) => recipientRows.some((r: any) => r.notification_id === n.id));
       return reply(req, {
         success: true,
         user: {
@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
         rows("notifications", (q) => q.in("teacher_id", teacherIds).order("created_at", { ascending: false }).limit(100)),
         rows("notification_recipients", (q) => q.eq("student_id", studentId)),
       ]);
-      const list = notifications.filter((n: any) => (!n.course_id || courseIds.includes(n.course_id)) && recipients.some((r: any) => r.notification_id === n.id));
+      const list = notifications.filter((n: any) => (!n.course_id || activeEnrollments.some((e: any) => e.teacher_id === n.teacher_id && e.course_id === n.course_id)) && recipients.some((r: any) => r.notification_id === n.id));
       return reply(req, { success:true, notifications:list.map((n:any)=>({id:n.id,title:n.title,text:n.body,date:n.created_at,sound:n.sound,read:recipients.find((r:any)=>r.notification_id===n.id)?.read_at != null})) });
     }
 
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
         rows("notifications", (q) => q.in("teacher_id", teacherIds)),
         rows("notification_recipients", (q) => q.eq("student_id", studentId)),
       ]);
-      const relevant = notifications.filter((n:any)=>(!n.course_id || courseIds.includes(n.course_id)) && recipients.some((r:any)=>r.notification_id===n.id));
+      const relevant = notifications.filter((n:any)=>(!n.course_id || activeEnrollments.some((e:any)=>e.teacher_id===n.teacher_id && e.course_id===n.course_id)) && recipients.some((r:any)=>r.notification_id===n.id));
       for (const n of relevant) {
         const { error } = await admin.from("notification_recipients").update({ read_at:new Date().toISOString() }).eq("notification_id",n.id).eq("student_id",studentId);
         if(error) throw error;
@@ -193,7 +193,7 @@ Deno.serve(async (req) => {
     if (action === "get_slots") {
       const {data,error}=await admin.from("individual_slots").select("*").in("teacher_id",selectedTeacherIds).in("course_id",selectedCourseIds).eq("status","available").order("starts_at");
       if(error) throw error;
-      return reply(req,{success:true,slots:(data||[]).map((s:any)=>({id:s.id,date:s.starts_at,time:"",status:s.status === "available" ? "free" : "booked"}))});
+      return reply(req,{success:true,slots:(data||[]).filter((s:any)=>hasEnrollment(s.teacher_id,s.course_id)).map((s:any)=>({id:s.id,date:s.starts_at,time:"",status:s.status === "available" ? "free" : "booked"}))});
     }
 
     if (action === "book_slot") {
