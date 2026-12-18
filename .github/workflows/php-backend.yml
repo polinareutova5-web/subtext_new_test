@@ -92,15 +92,17 @@ jobs:
           php backend/tests/import_smoke.php
           php backend/bin/provision_student_accounts.php /tmp/subtext-ci-passwords.csv
           php backend/tests/provision_smoke.php /tmp/subtext-ci-passwords.csv
+          php backend/bin/reset_student_password.php student-1 /tmp/subtext-ci-reset.csv
+          php backend/tests/reset_smoke.php /tmp/subtext-ci-reset.csv
           APP_ENV=staging APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php -S 127.0.0.1:8080 -t backend/public >/tmp/subtext-php-server.log 2>&1 &
           SERVER_PID=$!
           for attempt in $(seq 1 20); do
             if curl -s -o /dev/null http://127.0.0.1:8080/api/index.php; then break; fi
             sleep 1
           done
-          APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php backend/tests/api_smoke.php /tmp/subtext-ci-passwords.csv
+          APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php backend/tests/api_smoke.php /tmp/subtext-ci-reset.csv
           kill "$SERVER_PID"
-          rm -f /tmp/subtext-ci-passwords.csv
+          rm -f /tmp/subtext-ci-passwords.csv /tmp/subtext-ci-reset.csv
       - name: Check required migration tables
         run: |
           for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions legacy_homework_archive shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages support_message_recipients auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging; do
