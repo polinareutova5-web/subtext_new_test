@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mysql:
-        image: mysql:8.0
+        image: mysql:8.0.25
         env:
           MYSQL_ROOT_PASSWORD: root
         ports:
@@ -37,7 +37,7 @@ jobs:
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: "8.2"
+          php-version: "8.2.36"
           extensions: mysqli, curl, mbstring
       - name: Syntax check
         run: |
