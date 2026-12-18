@@ -291,3 +291,27 @@ Legacy slot and group sheets store date and time as separate spreadsheet values 
 ## 17. Student contest integration
 
 The student UI includes a separate contest page that still calls a legacy Google Apps Script endpoint. It is copied unchanged into the isolated staging UI so its current appearance and behavior are not disturbed. Before Google Apps Script can be retired, the contest data/actions must be inventoried and migrated or bridged to the PHP API. This is a separate student-facing cutover gate; the page must not be treated as migrated merely because the main cabinet uses PHP.
+
+
+## 18. Updated migration status — 2026-12-18
+
+The owner has authorized migration of both student and teacher workspaces and has confirmed that the original legacy project is preserved separately. The new release remains isolated under `backend/public` so it can be tested as a complete PHP/MySQL deployment before changing the hosting document root.
+
+### Completed in this phase
+- New teacher login and session handling through the PHP API; no teacher credentials are sent in URL query parameters or stored in localStorage.
+- Teacher accounts are provisioned with new hashed temporary passwords; the legacy plaintext password sheet is not imported.
+- Teacher course permissions are resolved from `teacher_courses` on the server, not from browser-supplied `access` fields.
+- Teacher dashboard includes course-scoped students, homework review and feedback, support queue and replies, schedule view, and course content overview.
+- Homework files can be downloaded through a private authorization-checked endpoint.
+- Winter Wish Contest list/submission is being moved from its separate Apps Script URL to a public PHP/MySQL endpoint. The endpoint requires consent, validates text/tree type/map coordinates, prevents duplicate signatures, and rate-limits submissions.
+- CI now includes synthetic teacher authorization and contest endpoint tests.
+
+### Still required
+- Expand teacher CRUD workflows for lessons, materials, slots, group sessions, shop items, achievements, student progress and orders.
+- Export/import historical Winter Wish Contest entries; the corresponding Google Sheet export is not present in the accessible project files.
+- Obtain approved teacher names, logins and course assignments. The legacy `Доступ` sheet remains excluded; do not reuse its plaintext passwords.
+- Obtain exports for the other course workbooks referenced by the legacy Apps Script. The main student workbook and English course workbook are the only accessible data exports so far.
+- Browser-test student and teacher interfaces on the REG.RU staging host.
+- Configure the actual database, private homework storage and mail sender on REG.RU.
+
+The legacy Apps Script source `222.js` is retained only as an audit/reference artifact in the repository. The new student, teacher and contest pages under `backend/public` are being detached from Apps Script. Do not delete source/audit artifacts until the new release has passed staging acceptance and the owner confirms the cutover.
