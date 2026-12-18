@@ -75,6 +75,9 @@ def export_workbook(path: Path, allowed: set[str], batch_id: str, output) -> int
                         headers[i]: json_value(values[i]) if i < len(values) else None
                         for i in range(len(headers))
                     }
+                    # Keep source column order as well as header names: legacy Apps Script
+                    # sometimes reads fixed column positions even when headers are blank/misspelled.
+                    payload["_columns"] = [json_value(value) for value in values]
                 record = {
                     "batch_id": batch_id,
                     "source_file": path.name,
