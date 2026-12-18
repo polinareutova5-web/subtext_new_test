@@ -59,6 +59,20 @@ jobs:
           DB_USER: root
           DB_PASSWORD: root
         run: php backend/tests/db_smoke.php
+      - name: Test import and student password provisioning end-to-end
+        env:
+          APP_KEY: ci-test-secret-key-with-more-than-32-characters
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: subtext_ci
+          DB_USER: root
+          DB_PASSWORD: root
+        run: |
+          php backend/bin/import_legacy_jsonl.php backend/tests/fixtures/import_smoke.jsonl english --apply
+          php backend/tests/import_smoke.php
+          php backend/bin/provision_student_accounts.php /tmp/subtext-ci-passwords.csv
+          php backend/tests/provision_smoke.php /tmp/subtext-ci-passwords.csv
+          rm -f /tmp/subtext-ci-passwords.csv
       - name: Check required migration tables
         run: |
           for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions legacy_homework_archive shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages support_message_recipients auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging; do
