@@ -1,0 +1,30 @@
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGING = ROOT / "backend" / "public" / "student"
+
+def without_scripts(value: str) -> str:
+    return re.sub(r"<script\\b[^>]*>.*?</script\\s*>", "", value, flags=re.I | re.S)
+
+for name in ("index.html", "lk.html"):
+    original = (ROOT / name).read_text(encoding="utf-8")
+    staged = (STAGING / name).read_text(encoding="utf-8")
+    original_markup = without_scripts(original)
+    staged_markup = without_scripts(staged)
+    if name == "index.html":
+        staged_markup = staged_markup.replace("teacher-portal.html", "teacher-login.html")
+    assert original_markup == staged_markup, f"{name}: non-script markup changed"
+    original_styles = re.findall(r"<style\\b[^>]*>(.*?)</style>", original, flags=re.I | re.S)
+    staged_styles = re.findall(r"<style\\b[^>]*>(.*?)</style>", staged, flags=re.I | re.S)
+    assert original_styles == staged_styles, f"{name}: CSS changed"
+
+original_js = (ROOT / "subtext.js").read_text(encoding="utf-8")
+staged_js = (STAGING / "subtext.js").read_text(encoding="utf-8")
+marker = "function escapeHtml"
+load_marker = "// ================= LOAD DATA ================="
+cabinet_marker = "async function loadCabinet()"
+assert original_js[original_js.index(marker):original_js.index(load_marker)] == staged_js[staged_js.index(marker):staged_js.index(load_marker)], "Student rendering code changed"
+assert original_js[original_js.index(cabinet_marker):] == staged_js[staged_js.index(cabinet_marker):], "Student cabinet behavior code changed after loadData"
+assert (ROOT / "contest.html").read_bytes() == (STAGING / "contest.html").read_bytes(), "Contest page was changed"
+print("Student staging visual/behavior parity checks passed.")
