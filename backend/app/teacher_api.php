@@ -130,7 +130,14 @@ function teacherApi(string $action,array $input): never {
             s.legacy_id AS student_id,s.display_name,c.code AS course
             FROM homework_submissions h JOIN student_profiles s ON s.id=h.student_id JOIN course_catalog c ON c.id=h.course_id
             WHERE '.$filter.' ORDER BY h.submitted_at DESC LIMIT 300');$q->execute($courseIds);
-        jsonResponse(['success'=>true,'homework'=>$q->fetchAll()]);
+        $rows=$q->fetchAll();
+        foreach($rows as &$row){
+            $url=(string)($row['file_url']??'');$scheme=strtolower((string)parse_url($url,PHP_URL_SCHEME));$host=strtolower((string)parse_url($url,PHP_URL_HOST));
+            $row['legacy_file_url']=($scheme==='https'&&in_array($host,['drive.google.com','docs.google.com','drive.usercontent.google.com'],true))?$url:'';
+            unset($row['file_url']);
+        }
+        unset($row);
+        jsonResponse(['success'=>true,'homework'=>$rows]);
     }
 
     if($action==='teacher_review_homework'){
