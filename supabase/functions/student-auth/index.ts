@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
 
     const { data: student, error: studentError } = await admin
       .from("student_profiles")
-      .select("id, auth_user_id")
+      .select("id, auth_user_id, must_change_password")
       .eq("legacy_id", legacyId)
       .eq("is_active", true)
       .maybeSingle();
@@ -102,7 +102,27 @@ Deno.serve(async (req) => {
         return json({ success: false, error: "Could not link student login" }, 500);
       }
     }
+    await admin.from("student_profiles").update({ must_change_password: true }).eq("id", student.id);
     return json({ success: true, message: "Student password has been set" });
+  }
+
+  if (action === "change_password") {
+    const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+    if (!bearer) return json({ success: false, error: "Authentication required" }, 401);
+    if (password.length < 10 || password.length > 128) {
+      return json({ success: false, error: "Password must contain 10–128 characters" }, 400);
+    }
+    const { data: authData, error: authError } = await admin.auth.getUser(bearer);
+    if (authError || !authData.user) return json({ success: false, error: "Session expired" }, 401);
+    const { data: profile, error: profileError } = await admin.from("student_profiles")
+      .select("id").eq("auth_user_id", authData.user.id).eq("is_active", true).maybeSingle();
+    if (profileError || !profile) return json({ success: false, error: "Student profile not found" }, 403);
+    const { error: updateError } = await admin.auth.admin.updateUserById(authData.user.id, { password });
+    if (updateError) return json({ success: false, error: "Could not update password" }, 500);
+    const { error: flagError } = await admin.from("student_profiles")
+      .update({ must_change_password: false }).eq("id", profile.id);
+    if (flagError) return json({ success: false, error: "Password updated, but account status could not be saved" }, 500);
+    return json({ success: true });
   }
 
   if (action !== "login") return json({ success: false, error: "Unknown action" }, 400);
@@ -112,7 +132,7 @@ Deno.serve(async (req) => {
 
   const { data: student, error: studentError } = await admin
     .from("student_profiles")
-    .select("id, auth_user_id, display_name")
+    .select("id, auth_user_id, display_name, must_change_password")
     .eq("legacy_id", legacyId)
     .eq("is_active", true)
     .maybeSingle();
@@ -136,6 +156,6 @@ Deno.serve(async (req) => {
     access_token: signIn.session.access_token,
     refresh_token: signIn.session.refresh_token,
     expires_at: signIn.session.expires_at,
-    user: { id: student.id, username: student.display_name },
+    user: { id: student.id, username: student.display_name },\n    must_change_password: student.must_change_password === true,
   });
 });
