@@ -83,6 +83,7 @@ final class MysqliStatement {
 
 final class MysqliConnection {
     private mysqli $connection;
+    private bool $transactionActive=false;
     public function __construct(array $config) {
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         $this->connection=new mysqli($config['host'],$config['user'],$config['password'],$config['name'],(int)$config['port']);
@@ -102,10 +103,10 @@ final class MysqliConnection {
         $this->connection->query($sql);
         return $this->connection->affected_rows;
     }
-    public function beginTransaction(): bool { return $this->connection->begin_transaction(); }
-    public function commit(): bool { return $this->connection->commit(); }
-    public function rollBack(): bool { return $this->connection->rollback(); }
-    public function inTransaction(): bool { return $this->connection->errno===0 && $this->connection->server_status & MYSQLI_SERVER_STATUS_IN_TRANS; }
+    public function beginTransaction(): bool { $ok=$this->connection->begin_transaction();$this->transactionActive=$ok;return $ok; }
+    public function commit(): bool { $ok=$this->connection->commit();$this->transactionActive=false;return $ok; }
+    public function rollBack(): bool { $ok=$this->connection->rollback();$this->transactionActive=false;return $ok; }
+    public function inTransaction(): bool { return $this->transactionActive; }
 }
 
 function db(): MysqliConnection {
