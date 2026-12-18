@@ -67,6 +67,9 @@ assertApi(count($cabinet['data']['materials']??[])===1,'Course material was not 
 assertApi(count($cabinet['data']['shop']??[])===1,'Shop catalogue was not returned.');
 assertApi(count($cabinet['data']['achievements']??[])===1,'Student achievement was not returned.');
 
+$slotsResponse=apiRequest('?action=get_slots&course=english','GET',null,$cookies);
+assertApi(($slotsResponse['data']['slots'][0]['date']??'')==='2026-12-20T00:00:00' && ($slotsResponse['data']['slots'][0]['time']??'')==='10:00:00','Legacy slot date/time display values were not preserved.');
+
 $slotQ=db()->prepare('SELECT id FROM individual_slots WHERE course_id=? AND status="available" LIMIT 1');$slotQ->execute([$courseId]);$slotId=(string)$slotQ->fetchColumn();
 $book=apiRequest('', 'POST',['action'=>'book_slot','slotId'=>$slotId],$cookies,$cookies['subtext_csrf']);
 assertApi($book['status']===200 && ($book['data']['success']??false),'Individual slot booking failed.');
@@ -76,6 +79,10 @@ $group=apiRequest('', 'POST',['action'=>'book_group_slot','slotId'=>$groupId],$c
 assertApi($group['status']===200 && ($group['data']['success']??false),'Group slot booking failed: HTTP '.$group['status'].' '.json_encode($group['data']));
 $groupAgain=apiRequest('', 'POST',['action'=>'book_group_slot','slotId'=>$groupId],$cookies,$cookies['subtext_csrf']);
 assertApi($groupAgain['status']===409,'Duplicate group booking must be rejected.');
+
+$afterBookings=apiRequest('?action=get_cabinet','GET',null,$cookies);
+assertApi(count($afterBookings['data']['schedule']??[])===2,'Booked sessions were not added to the student schedule.');
+assertApi(str_contains((string)$afterBookings['data']['schedule'][0]['date'],'2026-12-20') && ($afterBookings['data']['schedule'][0]['time']??'')==='10:00:00','Booked schedule did not preserve the original date/time strings.');
 
 $itemQ=db()->prepare('SELECT id FROM shop_items WHERE course_id=? LIMIT 1');$itemQ->execute([$courseId]);$itemId=(string)$itemQ->fetchColumn();
 $buy=apiRequest('', 'POST',['action'=>'buy_item','itemId'=>$itemId],$cookies,$cookies['subtext_csrf']);
