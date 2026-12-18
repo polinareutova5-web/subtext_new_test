@@ -250,7 +250,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
             $pdo->prepare('INSERT INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$slotId,$studentId]);
             $pdo->prepare('INSERT IGNORE INTO schedule_entries(id,student_id,course_id,starts_at,title,source,source_id) VALUES(?,?,?,?,?,"group_slot",?)')->execute([uuid(),$studentId,$slot['course_id'],$slot['starts_at'],$slot['title'],$slotId]);
             $pdo->commit();jsonResponse(['success'=>true]);
-        }catch(DomainException $e){$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],409);}catch(Throwable $e){$pdo->rollBack();if((int)$e->getCode()===1062 || $e->getCode()==='23000')jsonResponse(['success'=>false,'error'=>'Вы уже записаны на это занятие.'],409);throw $e;}catch(Throwable $e){$pdo->rollBack();throw $e;}
+        }catch(DomainException $e){$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],409);}catch(Throwable $e){$pdo->rollBack();if((int)$e->getCode()===1062 || $e->getCode()==='23000')jsonResponse(['success'=>false,'error'=>'Вы уже записаны на это занятие.'],409);throw $e;}
     }
     if($action==='buy_item') {
         $itemId=(string)($input['itemId'] ?? '');
