@@ -794,6 +794,7 @@ function showSection(sectionId) {
   const el = document.getElementById(sectionId);
   if (el) el.classList.remove("hidden");
   if (sectionId === "schedule") loadSlots();
+  if (sectionId === "submission") loadHomeworkHistory();
 }
 
 function confirmBuy(itemId, name, price) {
@@ -1201,6 +1202,7 @@ async function submitHomework(event) {
     const fileNameEl = document.getElementById("homework-file-name");
     if (fileNameEl) fileNameEl.textContent = "";
     renderHomeworkCourseOptions();
+    loadHomeworkHistory();
   } catch (err) {
     console.error(err);
     status.textContent = err.message || "Ошибка при отправке. Попробуйте ещё раз.";
@@ -1209,6 +1211,34 @@ async function submitHomework(event) {
   }
 }
 window.submitHomework = submitHomework;
+
+async function loadHomeworkHistory() {
+  const root = document.getElementById("homework-history-list");
+  if (!root || !userId) return;
+  root.innerHTML = '<p class="muted">Загружаем историю…</p>';
+  try {
+    const response = await authorizedFetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=UTF-8" },
+      body: JSON.stringify({ action: "get_homework_history", userId })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Не удалось загрузить историю.");
+    root.innerHTML = data.homework.length ? data.homework.map(item =>
+      '<article class="homework-history-item"><div class="homework-history-head"><strong>' +
+      escapeHtml(getCourseLabel(item.course)) + ' · урок ' + escapeHtml(item.lesson_number) +
+      '</strong><span class="homework-history-status">' + escapeHtml(item.status) + '</span></div>' +
+      '<p>' + escapeHtml(item.comment || "Комментарий не добавлен.") + '</p>' +
+      (item.file_name ? '<p class="muted">Файл: ' + escapeHtml(item.file_name) + '</p>' : '') +
+      (item.teacher_feedback ? '<div class="homework-feedback"><strong>Комментарий преподавателя:</strong><p>' + escapeHtml(item.teacher_feedback) + '</p></div>' : '') +
+      '<small class="muted">' + escapeHtml(item.submitted_at || "") + '</small></article>'
+    ).join("") : '<p class="muted">Вы ещё не отправляли домашние задания.</p>';
+  } catch (error) {
+    root.innerHTML = '<p class="muted">' + escapeHtml(error.message) + '</p>';
+  }
+}
+window.loadHomeworkHistory = loadHomeworkHistory;
+
 
 // ================= СЛОТЫ =================
 function formatDate(dateStr) {
