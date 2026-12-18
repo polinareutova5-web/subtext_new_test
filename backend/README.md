@@ -106,3 +106,16 @@ The GitHub Actions workflow is pinned to PHP 8.2.36 and MySQL 8.0.25. It applies
 For a lost student password, an operator can issue a new one-time credential from the CLI:
 `php backend/bin/reset_student_password.php <student-legacy-id> /private/student-reset.csv`
 The command revokes all existing sessions, stores only a password hash, requires a password change on next login, and writes a one-time CSV outside the public web root with restrictive permissions.
+
+
+## Учительский кабинет
+
+- Создание аккаунта с одноразовым паролем:
+  `php backend/bin/provision_teacher_account.php <login> "<Имя преподавателя>" english,french teacher /private/teacher-credentials.csv`
+- Для владельца с доступом ко всем активным курсам:
+  `php backend/bin/provision_teacher_account.php <login> "<Имя владельца>" "*" owner /private/owner-credentials.csv`
+- Для администратора можно использовать роль `admin` и `*`. Обычному преподавателю назначаются только реально согласованные коды курсов.
+- Откройте `/student/teacher-login.html` в тестовом размещении.
+- Одноразовый CSV содержит пароль и создаётся вне public-каталога с правами 0600. После безопасной передачи удалите файл.
+
+Не переносите пароли из старого листа `Доступ`. Для каждого преподавателя создаётся новый хешированный пароль. Старый Apps Script больше не требуется новому учительскому кабинету; исходный файл `222.js` пока сохраняется в репозитории только как документация/источник правил до окончания аудита.
