@@ -81,6 +81,16 @@ function setSessionCookie(string $token, int $expires): void {
     ]);
 }
 
+function setCsrfCookie(string $token, int $expires): void {
+    setcookie('subtext_csrf', $token, [
+        'expires' => $expires,
+        'path' => '/',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'httponly' => false,
+        'samesite' => 'Strict',
+    ]);
+}
+
 function clearSessionCookie(): void {
     setcookie('subtext_session', '', [
         'expires' => time() - 3600,
@@ -104,7 +114,7 @@ function currentStudent(bool $allowPasswordChange = false): array {
     $token = (string)($_COOKIE['subtext_session'] ?? '');
     if (strlen($token) < 40) jsonResponse(['success' => false, 'error' => 'Требуется войти в аккаунт.'], 401);
     $stmt = db()->prepare(
-        'SELECT a.id AS account_id, a.must_change_password, a.account_type, s.id AS student_id,
+        'SELECT a.id AS account_id, a.must_change_password, a.account_type, x.csrf_hash, s.id AS student_id,
                 s.legacy_id, s.display_name, s.is_active
          FROM auth_sessions x
          JOIN auth_accounts a ON a.id = x.account_id
@@ -118,6 +128,13 @@ function currentStudent(bool $allowPasswordChange = false): array {
     if (!$student) {
         clearSessionCookie();
         jsonResponse(['success' => false, 'error' => 'Сессия завершилась. Войдите снова.'], 401);
+    }
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $headerToken = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+        $cookieToken = (string)($_COOKIE['subtext_csrf'] ?? '');
+        if ($headerToken === '' || $cookieToken === '' || !hash_equals($cookieToken, $headerToken) || !hash_equals((string)$student['csrf_hash'], hash('sha256', $headerToken))) {
+            jsonResponse(['success' => false, 'error' => 'Проверка безопасности не пройдена. Обновите страницу.'], 419);
+        }
     }
     if (!$allowPasswordChange && (int)$student['must_change_password'] === 1) {
         jsonResponse(['success' => false, 'error' => 'Сначала установите постоянный пароль.'], 403);
