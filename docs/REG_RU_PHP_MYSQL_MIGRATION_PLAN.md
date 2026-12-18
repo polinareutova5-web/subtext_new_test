@@ -278,6 +278,6 @@ The current project specification records the target hosting environment as:
 - phpMyAdmin 5.2.1
 - Confirmed PHP extensions: mysqli, curl, mbstring
 
-The backend is being written for PHP 8.2 and uses mysqli (not PDO) to match the confirmed extension set. The MySQL schema targets MySQL 8.0.16+ and is compatible in principle with Percona 8.0.25. The ZIP extension is also required for safe validation of DOCX/PPTX homework files; this must be enabled on the staging PHP runtime. No live hosting connection has been made yet.
+The backend is being written for PHP 8.2 and uses mysqli (not PDO) to match the confirmed extension set. The MySQL schema targets MySQL 8.0.16+ and is compatible in principle with Percona 8.0.25. DOCX/PPTX archive structures are validated in PHP without requiring an additional hosting extension. No live hosting connection has been made yet.
 
 The protected configuration can be supplied through process environment variables or backend/config.local.php (outside backend/public and ignored by Git). The public document root for the staging copy should be backend/public/. The production document root must not be changed during development.
