@@ -817,8 +817,8 @@ function showSection(sectionId) {
   if (sectionId === "schedule") loadSlots();
 }
 
-function confirmBuy(index, name, price) {
-  if (confirm(`Хотите купить?\n\n${name}\nЦена: ${price} монет`)) buyItem(index);
+function confirmBuy(itemId, name, price) {
+  if (confirm(`Хотите купить?\n\n${name}\nЦена: ${price} монет`)) buyItem(itemId);
 }
 
 function renderHomeworkCourseOptions() {
@@ -1135,7 +1135,7 @@ function renderCourseData() {
             </div>` : ""}
             <h3>${escapeHtml(item.name)}</h3>
             <div class="price">${escapeHtml(item.price)} монет</div>
-            <button class="buy-btn" onclick="confirmBuy(${realIdx}, '${escapeAttr(item.name)}', ${Number(item.price) || 0})">Купить</button>
+            <button class="buy-btn" onclick="confirmBuy('${escapeAttr(item.id)}', '${escapeAttr(item.name)}', ${Number(item.price) || 0})">Купить</button>
           </div>`;
         }).join("")
       : "<p>Магазин пуст.</p>";
@@ -1371,9 +1371,9 @@ async function bookGroupSlot(slotId, course = getCurrentCourse()) {
 }
 
 // ================= SHOP =================
-async function buyItem(index) {
+async function buyItem(itemId) {
   try {
-    const res = await authorizedFetch(buildUrl({ action: "buy_item" }), { method: "POST", body: JSON.stringify({ action: "buy_item", lessonNum: index, course: getCurrentCourse() }) });
+    const res = await authorizedFetch(buildUrl({ action: "buy_item" }), { method: "POST", body: JSON.stringify({ action: "buy_item", itemId, course: getCurrentCourse() }) });
     const data = await res.json();
     if (data.success) {
       alert("✅ Куплено!");
