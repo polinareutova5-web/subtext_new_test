@@ -9,3 +9,4 @@ backend/logs/
 *.sql.zip
 *student-initial-passwords*.csv
 *temporary-passwords*.csv
+backend/config.local.php
