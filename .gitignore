@@ -1,0 +1,11 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/storage/
+backend/logs/
+*.sql.gz
+*.sql.zip
+*student-initial-passwords*.csv
+*temporary-passwords*.csv
