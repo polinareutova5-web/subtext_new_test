@@ -57,7 +57,10 @@ def clean_headers(values: tuple[Any, ...]) -> list[str]:
 def workbook_rows(path: Path, allowed_sheets: set[str], batch_id: str) -> list[dict[str, Any]]:
     if not path.is_file():
         raise SystemExit(f"Workbook not found: {path}")
-    workbook = load_workbook(path, read_only=True, data_only=True)
+    # Non-read-only mode preserves the worksheet's full declared column width.
+    # Some legacy sheets contain values below blank header cells; read_only mode
+    # can truncate those trailing columns and silently lose source data.
+    workbook = load_workbook(path, read_only=False, data_only=True)
     result: list[dict[str, Any]] = []
     for sheet_name in workbook.sheetnames:
         if sheet_name not in allowed_sheets:
