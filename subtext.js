@@ -36,7 +36,24 @@ function buildUrl(params) {
   return url.toString();
 }
 
-async function authorizedFetch(url, options = {}) {
+async function refreshStudentSession() {
+  const refreshToken = sessionStorage.getItem("subtext_refresh_token") || "";
+  if (!refreshToken || !SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify({ refresh_token: refreshToken })
+  });
+  if (!response.ok) return false;
+  const data = await response.json();
+  if (!data.access_token || !data.refresh_token) return false;
+  sessionStorage.setItem("subtext_access_token", data.access_token);
+  sessionStorage.setItem("subtext_refresh_token", data.refresh_token);
+  accessToken = data.access_token;
+  return true;
+}
+
+async function authorizedFetch(url, options = {}, retry = true) {
   accessToken = sessionStorage.getItem("subtext_access_token") || accessToken;
   if (!accessToken) {
     sessionStorage.clear();
@@ -47,7 +64,15 @@ async function authorizedFetch(url, options = {}) {
   headers.set("Authorization", `Bearer ${accessToken}`);
   headers.set("apikey", SUPABASE_ANON_KEY);
   if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  return fetch(url, { ...options, headers });
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 401 && retry && await refreshStudentSession()) {
+    return authorizedFetch(url, options, false);
+  }
+  if (response.status === 401) {
+    sessionStorage.clear();
+    window.location.replace("index.html");
+  }
+  return response;
 }
 
 function escapeHtml(value = "") {
