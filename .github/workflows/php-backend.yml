@@ -42,6 +42,8 @@ jobs:
       - name: Syntax check
         run: |
           find backend -type f -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Verify staging student UI visual and behavior parity
+        run: python scripts/test_student_ui_staging_copy.py
       - name: Check staging student JavaScript syntax
         run: |
           node --check backend/public/student/subtext.js
