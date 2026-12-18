@@ -1,5 +1,8 @@
-const API_URL = new URL("api/index.php", window.location.href).toString();
-let userId = "session";
+const SUPABASE_URL = window.SUBTEXT_SUPABASE?.url || "";
+const SUPABASE_ANON_KEY = window.SUBTEXT_SUPABASE?.anonKey || "";
+const API_URL = SUPABASE_URL ? `${SUPABASE_URL}/functions/v1/student-api` : "";
+let accessToken = sessionStorage.getItem("subtext_access_token") || "";
+let userId = sessionStorage.getItem("subtext_legacy_id") || "";
 let username = "";
 let currentCourse = "";
 let cabinetData = null;
@@ -13,11 +16,6 @@ let groupSlotsRequestId = 0;
 const OTHER_MATERIALS_GROUP = "Другое";
 const selectedMaterialsSort = {};
 
-function readCsrfToken() {
-  const match = document.cookie.match(/(?:^|; )subtext_csrf=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : "";
-}
-
 function setText(id, value) {
   const el = document.getElementById(id);
   if (el) el.textContent = value;
@@ -27,7 +25,8 @@ function getCurrentCourse() {
   return currentCourse || cabinetData?.user?.courses?.[0] || "english";
 }
 
-function buildUrl(params = {}) {
+function buildUrl(params) {
+  if (!API_URL) throw new Error("Supabase is not configured");
   const url = new URL(API_URL);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
@@ -37,15 +36,40 @@ function buildUrl(params = {}) {
   return url.toString();
 }
 
-async function authorizedFetch(url, options = {}) {
-  const headers = new Headers(options.headers || {});
-  if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  if ((options.method || "GET").toUpperCase() !== "GET") {
-    const csrf = readCsrfToken();
-    if (csrf) headers.set("X-CSRF-Token", csrf);
+async function refreshStudentSession() {
+  const refreshToken = sessionStorage.getItem("subtext_refresh_token") || "";
+  if (!refreshToken || !SUPABASE_URL || !SUPABASE_ANON_KEY) return false;
+  const response = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: SUPABASE_ANON_KEY },
+    body: JSON.stringify({ refresh_token: refreshToken })
+  });
+  if (!response.ok) return false;
+  const data = await response.json();
+  if (!data.access_token || !data.refresh_token) return false;
+  sessionStorage.setItem("subtext_access_token", data.access_token);
+  sessionStorage.setItem("subtext_refresh_token", data.refresh_token);
+  accessToken = data.access_token;
+  return true;
+}
+
+async function authorizedFetch(url, options = {}, retry = true) {
+  accessToken = sessionStorage.getItem("subtext_access_token") || accessToken;
+  if (!accessToken) {
+    sessionStorage.clear();
+    window.location.replace("index.html");
+    throw new Error("Сессия завершилась. Войдите снова.");
   }
-  const response = await fetch(url, { ...options, headers, credentials: "same-origin" });
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${accessToken}`);
+  headers.set("apikey", SUPABASE_ANON_KEY);
+  if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await fetch(url, { ...options, headers });
+  if (response.status === 401 && retry && await refreshStudentSession()) {
+    return authorizedFetch(url, options, false);
+  }
   if (response.status === 401) {
+    sessionStorage.clear();
     window.location.replace("index.html");
   }
   return response;
@@ -762,17 +786,7 @@ function renderCalendar() {
 }
 
 // ================= UI =================
-async function logoutCabinet() {
-  try {
-    await fetch(API_URL, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRF-Token": readCsrfToken() },
-      body: JSON.stringify({ action: "logout" })
-    });
-  } catch (error) {
-    console.warn("Logout request failed", error);
-  }
+function logoutCabinet() {
   window.location.href = "index.html";
 }
 
@@ -868,7 +882,16 @@ function renderCourseTabs() {
 async function loadData() {
   const loadingEl = document.getElementById("loading");
   try {
-    userId = "session";
+    userId = sessionStorage.getItem("subtext_legacy_id") || "";
+    accessToken = sessionStorage.getItem("subtext_access_token") || "";
+    if (!userId || !accessToken) {
+      window.location.replace("index.html");
+      return;
+    }
+    if (!API_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("YOUR_PROJECT_REF")) {
+      setText("loading", "❌ Не настроено подключение к Supabase");
+      return;
+    }
     await loadCabinet();
   } catch (e) {
     console.error(e);
@@ -887,7 +910,6 @@ async function loadCabinet() {
 
     cabinetData = data;
     const u = data.user || {};
-    userId = String(u.id || "session");
     username = u.username || "";
     currentCourse = u.courses?.[0] || "english";
     window.currentCourse = currentCourse;
