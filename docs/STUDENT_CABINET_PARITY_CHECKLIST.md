@@ -47,6 +47,7 @@ Legend:
 
 - [x] Homework submission records and private storage path design.
 - [x] File content validation for PDF, DOC, DOCX, PPT, PPTX, JPG/JPEG and PNG.
+- [x] Student homework history displays submission status and teacher feedback from MySQL.
 - [x] Preserve Google Form archive rows, including rows whose old student IDs no longer match.
 - [x] One support conversation per student message; support recipients can be associated with teachers by shared course permissions.
 - [~] Configure and verify support email delivery on REG.RU.
