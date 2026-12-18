@@ -598,7 +598,7 @@ function collectScheduleItems({ courseFilter = false } = {}) {
   const user = cabinetData?.user || {};
   const courses = Array.isArray(user.courses) ? user.courses : [];
 
-  // New Supabase API supplies normalized schedule rows; prefer them over the
+  // PHP API supplies normalized schedule rows; prefer them over the
   // legacy free-form schedule string while preserving the existing calendar UI.
   const structuredSchedule = Array.isArray(cabinetData?.schedule)
     ? cabinetData.schedule.map((entry, index) => {
