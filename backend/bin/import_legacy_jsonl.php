@@ -221,7 +221,7 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         $text=(string)val($p,$archive?['text','comment','Комментарий']:['text','comment','ответ','домашнее задание'],$archive?4:2,'');
         $submitted=dateTimeValue(val($p,$archive?['submittedAt','submitted_at','Дата','timestamp','Отметка времени']:['submittedAt','submitted_at','Дата','timestamp'],$archive?0:3,'')) ?: gmdate('Y-m-d H:i:s');
         $lesson=(string)val($p,$archive?['lessonNum','lesson_number','урок','Номер урока']:['lessonNum','lesson_number','урок'],$archive?3:4,$archive?'Архив':'');
-        $status=(string)val($p,['status','Статус'],$archive?5:5,$archive?'Архив':'На проверке');
+        $status=(string)val($p,['status','Статус'],$archive?99:5,$archive?'Архив':'На проверке');
         $fileName=(string)val($p,['fileName','file_name'],$archive?6:6,'');
         $fileUrl=(string)val($p,$archive?['fileUrl','file_url','url','Файл с ДЗ']:['fileUrl','file_url','url'],$archive?5:7,'');
         $source=$archive?'Ответы на форму (1)':'ДЗ';
