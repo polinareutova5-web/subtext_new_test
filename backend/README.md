@@ -13,8 +13,9 @@ This folder contains the first implementation of the replacement backend. It is 
 
 ## Requirements
 
-- PHP 8.2+ (8.2 is the initial CI target).
-- PHP extensions: mysqli, mbstring, fileinfo, zip (the code uses mysqli to match the documented REG.RU environment).
+- PHP 8.2+ (the supplied REG.RU specification lists PHP 8.2.36).
+- Percona Server / MySQL 8.0.16+ (the supplied REG.RU specification lists Percona 8.0.25).
+- PHP extensions: mysqli, mbstring and zip. The code uses mysqli, matching the confirmed REG.RU extension set. ZIP is required for DOCX/PPTX content validation; enable it on the hosting PHP runtime.
 - MySQL 8.0.16+ with InnoDB and CHECK constraint support.
 - HTTPS enabled for all sign-in and cabinet traffic.
 - Homework storage directory outside the public document root.
@@ -23,13 +24,13 @@ This folder contains the first implementation of the replacement backend. It is 
 
 Configure the website's document root to backend/public/ for the staging copy. The existing production site's document root must not be changed during this phase.
 
-The only public API entry point is /api/index.php.
+The only public API entry point is /api/index.php. The included .htaccess disables directory listing and redirects HTTP to HTTPS.
 
-Keep backend/app/, backend/.env, SQL dumps, logs and homework files outside the public document root. Do not upload the database migration folder into a publicly browsable directory.
+Keep backend/app/, backend/config.local.php, backend/.env, SQL dumps, logs and homework files outside the public document root. Do not upload the database migration folder into a publicly browsable directory.
 
 ## Configuration
 
-Copy .env.example to a protected configuration source outside the public root, or set the variables through the hosting control panel. The PHP bootstrap reads process environment variables; it does not parse .env files.
+Copy config.local.example.php to config.local.php and fill it in, keeping it outside the public document root, or set the same values as process environment variables. config.local.php is ignored by Git. The PHP bootstrap does not parse .env files.
 
 Required values:
 - APP_KEY: at least 32 random bytes; keep private and stable.
@@ -66,7 +67,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 - No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
 - The current student HTML/JS still points at the existing adapter and must not be switched to this backend until the teacher-workflow compatibility bridge and student parity tests are complete.
 - Teacher-side record creation/editing endpoints are not part of this phase.
-- Homework file storage requires a private writable path and the PHP ZIP extension for DOCX/PPTX content validation.
+- Homework file storage requires a private writable path and the PHP ZIP extension for DOCX/PPTX content validation. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
 - Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
 
 ## Verification gates before cutover
