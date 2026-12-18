@@ -618,7 +618,35 @@ function parseScheduleText(scheduleText = "", fallbackCourse = "") {
 function collectScheduleItems({ courseFilter = false } = {}) {
   const user = cabinetData?.user || {};
   const courses = Array.isArray(user.courses) ? user.courses : [];
-  
+
+  // New Supabase API supplies normalized schedule rows; prefer them over the
+  // legacy free-form schedule string while preserving the existing calendar UI.
+  const structuredSchedule = Array.isArray(cabinetData?.schedule)
+    ? cabinetData.schedule.map((entry, index) => {
+        const startDate = new Date(entry.starts_at || entry.date || entry.startDate || "");
+        if (isNaN(startDate.getTime())) return null;
+        const course = normalizeCourseName(entry.course || "");
+        const subject = course ? getCourseLabel(course) : String(entry.title || "Урок");
+        return {
+          id: String(entry.id || `schedule-${index}-${startDate.getTime()}`),
+          title: String(entry.title || subject),
+          subject,
+          course,
+          startDate,
+          date: entry.date || entry.starts_at || "",
+          time: entry.time || "",
+          duration: "",
+          link: String(entry.link || entry.description || "").trim()
+        };
+      }).filter(Boolean)
+    : [];
+
+  if (structuredSchedule.length) {
+    return courseFilter
+      ? structuredSchedule.filter(item => normalizeCourseName(item.course) === normalizeCourseName(getCurrentCourse()))
+      : structuredSchedule;
+  }
+
   // ВАЖНО: расписание всегда разбирается независимо от currentCourse.
   // При 2+ предметах нельзя передавать выбранную вкладку как fallback,
   // иначе один и тот же урок превращается то в English, то в French.
