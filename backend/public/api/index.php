@@ -4,11 +4,13 @@ require_once __DIR__ . '/../../app/bootstrap.php';
 
 function issueSession(string $accountId): void {
     $token = bin2hex(random_bytes(32));
+    $csrf = bin2hex(random_bytes(32));
     $expires = time() + appConfig()['session_ttl_hours'] * 3600;
     db()->prepare('DELETE FROM auth_sessions WHERE account_id=? OR expires_at<=UTC_TIMESTAMP(6)')->execute([$accountId]);
-    db()->prepare('INSERT INTO auth_sessions(id,account_id,token_hash,expires_at) VALUES(?,?,?,FROM_UNIXTIME(?))')
-        ->execute([uuid(), $accountId, hash('sha256', $token), $expires]);
+    db()->prepare('INSERT INTO auth_sessions(id,account_id,token_hash,csrf_hash,expires_at) VALUES(?,?,?,?,FROM_UNIXTIME(?))')
+        ->execute([uuid(), $accountId, hash('sha256', $token), hash('sha256', $csrf), $expires]);
     setSessionCookie($token, $expires);
+    setCsrfCookie($csrf, $expires);
 }
 
 function throttleLogin(string $login): bool {
@@ -344,7 +346,7 @@ try {
     $input=$method==='POST'?requestData():[];
     $action=(string)($input['action'] ?? $_GET['action'] ?? 'get_cabinet');
     if($action==='login') loginStudent($input);
-    if($action==='logout') logoutStudent();
+    if($action==='logout') { currentStudent(true); logoutStudent(); }
     if($action==='change_password') changeStudentPassword($input);
     $student=currentStudent($action==='change_password');
     $course=isset($input['course'])?(string)$input['course']:(isset($_GET['course'])?(string)$_GET['course']:null);
