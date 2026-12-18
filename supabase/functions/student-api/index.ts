@@ -207,7 +207,7 @@ Deno.serve(async (req) => {
       const {data,error}=await admin.from("group_slots").select("*").in("teacher_id",selectedTeacherIds).in("course_id",selectedCourseIds).eq("status","open").order("starts_at");
       if(error) throw error;
       const list=[];
-      for(const s of data||[]){
+      for(const s of (data||[]).filter((slot:any)=>hasEnrollment(slot.teacher_id,slot.course_id))){
         const {count}=await admin.from("group_bookings").select("*",{count:"exact",head:true}).eq("group_slot_id",s.id);
         list.push({id:s.id,title:s.title,date:s.starts_at,time:"",capacity:s.capacity,bookedCount:count||0});
       }
