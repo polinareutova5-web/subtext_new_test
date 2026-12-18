@@ -38,7 +38,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
-          extensions: mysqli, curl, mbstring, zip
+          extensions: mysqli, curl, mbstring
       - name: Syntax check
         run: |
           find backend -type f -name "*.php" -print0 | xargs -0 -n1 php -l
@@ -46,6 +46,20 @@ jobs:
         run: |
           python -m pip install openpyxl
           python -m unittest discover -s scripts -p "test_export_legacy_workbooks_jsonl.py"
+      - name: Test homework file validation without optional ZIP extensions
+        run: |
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/valid.docx', 'w') as z:
+              z.writestr('[Content_Types].xml', '<Types/>')
+              z.writestr('word/document.xml', '<document/>')
+          with zipfile.ZipFile('/tmp/valid.pptx', 'w') as z:
+              z.writestr('[Content_Types].xml', '<Types/>')
+              z.writestr('ppt/presentation.xml', '<presentation/>')
+          with zipfile.ZipFile('/tmp/invalid.zip', 'w') as z:
+              z.writestr('random.txt', 'not an Office document')
+          PY
+          php backend/tests/file_validation_smoke.php /tmp/valid.docx /tmp/valid.pptx /tmp/invalid.zip
       - name: Apply MySQL schema to disposable CI database
         env:
           DB_HOST: 127.0.0.1
