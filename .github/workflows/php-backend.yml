@@ -48,6 +48,7 @@ jobs:
       - name: Check staging student JavaScript syntax
         run: |
           node --check backend/public/student/subtext.js
+          node --check backend/public/student/teacher-admin.js
           python - <<'PY'
           import re
           html = open('backend/public/student/index.html', encoding='utf-8').read()
