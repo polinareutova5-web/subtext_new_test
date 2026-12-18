@@ -66,7 +66,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 - No database has been provisioned or populated.
 - No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
 - The current student HTML/JS still points at the existing adapter and must not be switched to this backend until the teacher-workflow compatibility bridge and student parity tests are complete.
-- Teacher-side record creation/editing endpoints are not part of this phase.
+- Teacher workspace now supports course-scoped student, homework, support, schedule and content views plus homework review and support replies. Additional structured editing endpoints are still being added; arbitrary spreadsheet/SQL editing is intentionally not carried forward.
 - Homework file storage requires a private writable path. DOCX/PPTX archive structures are validated without requiring the optional PHP ZIP extension. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
 - Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
 
@@ -119,3 +119,16 @@ The command revokes all existing sessions, stores only a password hash, requires
 - Одноразовый CSV содержит пароль и создаётся вне public-каталога с правами 0600. После безопасной передачи удалите файл.
 
 Не переносите пароли из старого листа `Доступ`. Для каждого преподавателя создаётся новый хешированный пароль. Старый Apps Script больше не требуется новому учительскому кабинету; исходный файл `222.js` пока сохраняется в репозитории только как документация/источник правил до окончания аудита.
+
+
+## Teacher account setup
+
+After importing student profiles and course catalog, create a teacher account with a new temporary password:
+
+`php backend/bin/provision_teacher_account.php <login> "<Display name>" english,french teacher /private/teacher-credentials.csv`
+
+For an owner account with all active courses:
+
+`php backend/bin/provision_teacher_account.php <login> "<Owner name>" "*" owner /private/owner-credentials.csv`
+
+The output directory must already exist outside the public web root. The CSV is created with restrictive permissions (0600). Do not reuse plaintext passwords from the old Google Sheets access sheet.
