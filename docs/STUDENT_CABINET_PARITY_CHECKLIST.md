@@ -16,7 +16,8 @@ Legend:
 - [x] Login throttling and server-side student identity.
 - [x] Logout revokes the active session.
 - [~] Import all 44 current student profiles and 47 student-course memberships into a real REG.RU staging database.
-- [ ] Connect the existing login page to the PHP API without changing its visual layout.
+- [~] Isolated staging copy of the existing login page and cabinet now uses the PHP API/session cookies; root/production-facing pages remain unchanged.
+- [ ] Run browser-based visual regression checks on the staging host before any cutover.
 - [ ] Test password delivery/reset procedure with real accounts.
 
 ## Student cabinet content
@@ -30,7 +31,7 @@ Legend:
 - [x] Achievements and student awards.
 - [~] Import and reconcile real English course content.
 - [ ] Export/import every other active course workbook referenced by the legacy Apps Script.
-- [ ] Compare the rendered student cabinet against the current production UI on desktop and mobile.
+- [ ] Compare the rendered student cabinet against the current production UI on desktop and mobile; markup/CSS were copied unchanged, but a browser comparison is still required.
 
 ## Calendar and bookings
 
