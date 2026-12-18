@@ -9,26 +9,26 @@ function envValue(string $key, ?string $default = null): ?string {
 function appConfig(): array {
     static $config;
     if ($config !== null) return $config;
+    $localPath=dirname(__DIR__).'/config.local.php';
+    $local=is_file($localPath)?require $localPath:[];
+    if(!is_array($local))throw new RuntimeException('Local configuration must return an array.');
+    $read=static fn(string $key,?string $default=null): ?string => envValue($key,isset($local[$key])?(string)$local[$key]:$default);
     $config = [
-        'env' => envValue('APP_ENV', 'production'),
-        'key' => envValue('APP_KEY', ''),
-        'timezone' => envValue('APP_TIMEZONE', 'UTC'),
+        'env' => $read('APP_ENV', 'production'),
+        'key' => $read('APP_KEY', ''),
+        'timezone' => $read('APP_TIMEZONE', 'UTC'),
         'db' => [
-            'host' => envValue('DB_HOST', 'localhost'),
-            'port' => envValue('DB_PORT', '3306'),
-            'name' => envValue('DB_NAME', ''),
-            'user' => envValue('DB_USER', ''),
-            'password' => envValue('DB_PASSWORD', ''),
+            'host' => $read('DB_HOST', 'localhost'),
+            'port' => $read('DB_PORT', '3306'),
+            'name' => $read('DB_NAME', ''),
+            'user' => $read('DB_USER', ''),
+            'password' => $read('DB_PASSWORD', ''),
         ],
-        'session_ttl_hours' => max(1, min(720, (int) envValue('SESSION_TTL_HOURS', '720'))),
-        'homework_storage_path' => envValue('HOMEWORK_STORAGE_PATH', ''),
+        'session_ttl_hours' => max(1, min(720, (int)$read('SESSION_TTL_HOURS', '720'))),
+        'homework_storage_path' => $read('HOMEWORK_STORAGE_PATH', ''),
     ];
-    if (strlen((string)$config['key']) < 32) {
-        throw new RuntimeException('Application secret is not configured.');
-    }
-    if ($config['db']['name'] === '' || $config['db']['user'] === '') {
-        throw new RuntimeException('Database connection is not configured.');
-    }
+    if (strlen((string)$config['key']) < 32) throw new RuntimeException('Application secret is not configured.');
+    if ($config['db']['name'] === '' || $config['db']['user'] === '') throw new RuntimeException('Database connection is not configured.');
     date_default_timezone_set($config['timezone']);
     return $config;
 }
