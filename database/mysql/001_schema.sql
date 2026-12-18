@@ -405,4 +405,36 @@ INSERT INTO course_catalog (id, code, name, sort_order, is_active) VALUES
 (UUID(), 'chemistry', 'Химия', 70, 1)
 ON DUPLICATE KEY UPDATE name=VALUES(name), sort_order=VALUES(sort_order);
 
--- Alias rows are loaded by the importer after course IDs are resolved.
+INSERT INTO course_aliases (alias_normalized, course_id)
+SELECT 'english', id FROM course_catalog WHERE code='english'
+UNION ALL SELECT 'английский', id FROM course_catalog WHERE code='english'
+UNION ALL SELECT 'англ', id FROM course_catalog WHERE code='english'
+UNION ALL SELECT 'английский язык', id FROM course_catalog WHERE code='english'
+UNION ALL SELECT 'english2', id FROM course_catalog WHERE code='english2'
+UNION ALL SELECT 'english 2', id FROM course_catalog WHERE code='english2'
+UNION ALL SELECT 'english_2', id FROM course_catalog WHERE code='english2'
+UNION ALL SELECT 'english-2', id FROM course_catalog WHERE code='english2'
+UNION ALL SELECT 'английский 2', id FROM course_catalog WHERE code='english2'
+UNION ALL SELECT 'french', id FROM course_catalog WHERE code='french'
+UNION ALL SELECT 'французский', id FROM course_catalog WHERE code='french'
+UNION ALL SELECT 'французский язык', id FROM course_catalog WHERE code='french'
+UNION ALL SELECT 'french2', id FROM course_catalog WHERE code='french2'
+UNION ALL SELECT 'french 2', id FROM course_catalog WHERE code='french2'
+UNION ALL SELECT 'french_2', id FROM course_catalog WHERE code='french2'
+UNION ALL SELECT 'french-2', id FROM course_catalog WHERE code='french2'
+UNION ALL SELECT 'французский 2', id FROM course_catalog WHERE code='french2'
+UNION ALL SELECT 'spanish', id FROM course_catalog WHERE code='spanish'
+UNION ALL SELECT 'español', id FROM course_catalog WHERE code='spanish'
+UNION ALL SELECT 'испанский', id FROM course_catalog WHERE code='spanish'
+UNION ALL SELECT 'испанский язык', id FROM course_catalog WHERE code='spanish'
+UNION ALL SELECT 'physics', id FROM course_catalog WHERE code='physics'
+UNION ALL SELECT 'физика', id FROM course_catalog WHERE code='physics'
+UNION ALL SELECT 'math', id FROM course_catalog WHERE code='math'
+UNION ALL SELECT 'maths', id FROM course_catalog WHERE code='math'
+UNION ALL SELECT 'математика', id FROM course_catalog WHERE code='math'
+UNION ALL SELECT 'biology', id FROM course_catalog WHERE code='biology'
+UNION ALL SELECT 'биология', id FROM course_catalog WHERE code='biology'
+UNION ALL SELECT 'chemistry', id FROM course_catalog WHERE code='chemistry'
+UNION ALL SELECT 'химия', id FROM course_catalog WHERE code='chemistry'
+ON DUPLICATE KEY UPDATE course_id=VALUES(course_id);
+
