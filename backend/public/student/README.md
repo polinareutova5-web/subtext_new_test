@@ -5,7 +5,7 @@ This folder is an isolated migration copy of the existing student UI. The root `
 ## What changed
 
 - `index.html`: same markup and styling; login and first-password-change requests use the PHP API and same-origin session/CSRF cookies.
-- `lk.html`: same cabinet markup and styling; loads the staging `subtext.js` and no longer loads Supabase configuration.
+- `lk.html`: same cabinet markup and styling; loads the PHP/MySQL adapter and no longer uses the previous hosted API.
 - `subtext.js`: rendering and interaction code copied from the existing cabinet; only the API/session adapter and initial auth guard are changed.
 - `contest.html`: copied unchanged; its existing contest integration still uses the legacy Apps Script service.
 - `teacher-portal.html`: explains that the teacher portal remains separate until its compatibility/authentication phase.
