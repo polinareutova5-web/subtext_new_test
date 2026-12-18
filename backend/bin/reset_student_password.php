@@ -23,6 +23,7 @@ try{
         $pdo->prepare('INSERT INTO auth_accounts(id,login_normalized,password_hash,account_type,student_id,must_change_password,is_active) VALUES(?,?,?,"student",?,1,1)')
             ->execute([uuid(),mb_strtolower((string)$student['legacy_id']),$hash,$student['id']]);
     }
+    $pdo->prepare('INSERT INTO audit_log(id,actor_account_id,action,entity_type,entity_id,metadata) VALUES(?,NULL,?,?,?,?)')->execute([uuid(),'student.password_reset','student',$student['id'],json_encode(['method'=>'cli'],JSON_THROW_ON_ERROR)]);
     fputcsv($out,['student_id','student_name','temporary_password']);
     fputcsv($out,[$student['legacy_id'],$student['display_name'],$password]);
     fflush($out);$pdo->commit();fclose($out);@chmod($outputPath,0600);
