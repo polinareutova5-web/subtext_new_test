@@ -198,6 +198,32 @@ function notificationList(array $student, array $enrollments): array {
     return $out;
 }
 
+function validHomeworkBytes(string $bytes, string $extension): bool {
+    $head = substr($bytes, 0, 8);
+    if ($extension === 'pdf') return str_starts_with($bytes, '%PDF-');
+    if (in_array($extension, ['jpg','jpeg'], true)) return str_starts_with($bytes, "\xFF\xD8\xFF");
+    if ($extension === 'png') return $head === "\x89PNG\r\n\x1A\n";
+    if (in_array($extension, ['doc','ppt'], true)) return $head === "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+    if (in_array($extension, ['docx','pptx'], true)) {
+        if (!str_starts_with($bytes, "PK\x03\x04") || !class_exists(ZipArchive::class)) return false;
+        $tmp = tempnam(sys_get_temp_dir(), 'subtext-check-');
+        if ($tmp === false) return false;
+        try {
+            file_put_contents($tmp, $bytes);
+            $zip = new ZipArchive();
+            if ($zip->open($tmp) !== true) return false;
+            $hasTypes = $zip->locateName('[Content_Types].xml') !== false;
+            $required = $extension === 'docx' ? 'word/document.xml' : 'ppt/presentation.xml';
+            $valid = $hasTypes && $zip->locateName($required) !== false;
+            $zip->close();
+            return $valid;
+        } finally {
+            @unlink($tmp);
+        }
+    }
+    return false;
+}
+
 function runAction(string $action, array $input, array $student, array $enrollments): never {
     $pdo=db(); $studentId=$student['student_id'];
     [$filter,$pairArgs]=pairFilter($enrollments);
@@ -295,7 +321,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
             if(strlen($bytes)>10*1024*1024) jsonResponse(['success'=>false,'error'=>'Файл больше 10 МБ.'],413);
             $ext=strtolower(pathinfo($fileName,PATHINFO_EXTENSION));
             $allowed=['pdf','doc','docx','ppt','pptx','jpg','jpeg','png'];
-            if(!in_array($ext,$allowed,true)) jsonResponse(['success'=>false,'error'=>'Этот формат файла не поддерживается.'],415);
+            if(!in_array($ext,$allowed,true) || !validHomeworkBytes($bytes,$ext)) jsonResponse(['success'=>false,'error'=>'Файл имеет неподдерживаемый формат или повреждён.'],415);
             $root=appConfig()['homework_storage_path'];
             if($root==='' || !is_dir($root) || !is_writable($root)) jsonResponse(['success'=>false,'error'=>'Хранилище файлов пока не настроено.'],503);
             $studentDir=rtrim($root,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$studentId;
