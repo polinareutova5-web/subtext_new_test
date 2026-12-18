@@ -25,5 +25,5 @@ expectCount('notification recipient','SELECT COUNT(*) FROM notification_recipien
 expectCount('support message','SELECT COUNT(*) FROM support_messages WHERE legacy_id=?',['support:2'],1);
 expectCount('support teacher recipient','SELECT COUNT(*) FROM support_message_recipients smr JOIN support_messages sm ON sm.id=smr.message_id WHERE sm.legacy_id=?',['support:2'],1);
 expectCount('shop order','SELECT COUNT(*) FROM shop_orders WHERE legacy_id=?',['2'],1);
-expectCount('raw staging','SELECT COUNT(*) FROM legacy_import_staging WHERE batch_id=?',['ci-smoke'],13);
+expectCount('raw staging','SELECT COUNT(*) FROM legacy_import_staging WHERE batch_id=?',['ci-smoke'],14);
 echo "MySQL import smoke test passed.\n";
