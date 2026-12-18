@@ -62,7 +62,7 @@ jobs:
           for name in ['teacher-login.html', 'teacher.html', 'contest.html']:
               path = 'backend/public/student/' + name
               html = open(path, encoding='utf-8').read()
-              blocks = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
+              blocks = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
               for index, block in enumerate(blocks):
                   if block.strip():
                       out = f'/tmp/subtext-{name}-{index}.js'
