@@ -80,3 +80,19 @@ The authenticated student ID is always resolved from the session. A browser-supp
 7. Verify all student-cabinet sections against representative imported staging records.
 8. Compare screenshots and interactions with the current production cabinet; no intentional visual redesign.
 9. Test on the actual REG.RU hosting plan before production deployment.
+
+
+## Workbook migration tools
+
+1. Export only the approved sheets to a private JSONL file (the access sheet is sanitized: password column B is omitted):
+   `python scripts/export_legacy_workbooks_jsonl.py --main /private/Subtext_main.xlsx --course /private/Subtext_english.xlsx --batch-id 2026-12-18 --output /private/subtext-export.jsonl`
+2. Run a dry-run report:
+   `php backend/bin/import_legacy_jsonl.php /private/subtext-export.jsonl english`
+3. Apply only to the staging database after reviewing the dry-run counts:
+   `php backend/bin/import_legacy_jsonl.php /private/subtext-export.jsonl english --apply`
+4. Provision student accounts after the normalized student profiles have been imported:
+   `php backend/bin/provision_student_accounts.php /private/student-initial-passwords.csv`
+
+The exporter allowlists student, progress, support, notification and course-operation sheets. It never exports the CRM notebook or accounting sheet. For the teacher access sheet, it exports only legacy login, display name, subject permissions and access level; it never includes the plaintext password column. The importer stores raw allowlisted rows in private staging and transforms the known fields into MySQL relations. It is designed to be re-runnable using legacy row keys.
+
+Do not commit the private JSONL export or the temporary-password CSV. Keep them outside the repository and public document root, transfer credentials through a controlled channel, then securely delete the temporary export. Do not use production data until the staging importer has been validated and the old teacher workflow bridge is ready.
