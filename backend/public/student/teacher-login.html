@@ -1,0 +1,557 @@
+ <!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subtext — Вход для преподавателя</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+:root{
+  --blue:#1677ff;
+  --blue-dark:#0757c7;
+  --cyan:#35d8ff;
+
+  --pink:#ff5fa2;
+  --pink-light:#ff9ac4;
+
+  --glass:rgba(255,255,255,.82);
+
+  --text:#14324a;
+  --muted:#6b7f92;
+
+  --shadow:
+    0 25px 80px rgba(4,35,74,.25);
+
+  --line:
+    rgba(255,255,255,.35);
+}
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+}
+
+body{
+  min-height:100vh;
+  font-family:'Poppins',sans-serif;
+
+  display:flex;
+  justify-content:center;
+  align-items:center;
+
+  overflow:hidden;
+  position:relative;
+
+  background:
+    radial-gradient(circle at 15% 15%, rgba(255,95,162,.18), transparent 28rem),
+    radial-gradient(circle at 85% 10%, rgba(22,119,255,.18), transparent 28rem),
+    radial-gradient(circle at 80% 90%, rgba(53,216,255,.15), transparent 30rem),
+    linear-gradient(135deg,#061326 0%,#07192f 55%,#0e3a66 100%);
+}
+
+/* Фоновое свечение */
+
+body::before,
+body::after{
+  content:"";
+  position:fixed;
+  border-radius:50%;
+  pointer-events:none;
+}
+
+body::before{
+  width:520px;
+  height:520px;
+  left:-180px;
+  bottom:-180px;
+
+  background:
+  radial-gradient(circle,
+  rgba(255,95,162,.35),
+  transparent 70%);
+}
+
+body::after{
+  width:480px;
+  height:480px;
+  right:-160px;
+  top:-160px;
+
+  background:
+  radial-gradient(circle,
+  rgba(53,216,255,.25),
+  transparent 70%);
+}
+
+/* Орбы */
+
+.orb{
+  position:absolute;
+  border-radius:50%;
+
+  backdrop-filter:blur(14px);
+
+  border:1px solid rgba(255,255,255,.18);
+
+  animation:float 8s ease-in-out infinite;
+}
+
+.blue{
+  background:
+  linear-gradient(
+  135deg,
+  rgba(53,216,255,.25),
+  rgba(255,255,255,.08));
+}
+
+.pink{
+  background:
+  linear-gradient(
+  135deg,
+  rgba(255,95,162,.25),
+  rgba(255,255,255,.08));
+}
+
+.o1{width:140px;height:140px;left:5%;top:15%;}
+.o2{width:90px;height:90px;right:10%;top:18%;animation-delay:-2s;}
+.o3{width:70px;height:70px;left:12%;bottom:15%;animation-delay:-4s;}
+.o4{width:110px;height:110px;right:18%;bottom:10%;animation-delay:-3s;}
+
+.o5{width:55px;height:55px;left:30%;top:10%;animation-delay:-1s;}
+.o6{width:75px;height:75px;right:35%;top:12%;animation-delay:-5s;}
+.o7{width:95px;height:95px;left:25%;bottom:8%;animation-delay:-6s;}
+.o8{width:65px;height:65px;right:30%;bottom:20%;animation-delay:-7s;}
+
+@keyframes float{
+  0%,100%{
+    transform:translateY(0);
+  }
+  50%{
+    transform:translateY(-22px);
+  }
+}
+
+/* Карточка */
+
+.login-card{
+  position:relative;
+  z-index:10;
+
+  width:100%;
+  max-width:430px;
+
+  padding:40px;
+
+  border-radius:32px;
+
+  background:var(--glass);
+
+  backdrop-filter:blur(24px);
+
+  border:1px solid rgba(255,255,255,.75);
+
+  box-shadow:var(--shadow);
+
+  text-align:center;
+}
+
+.login-card::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+.login-card::after{
+
+content:"";
+
+position:absolute;
+
+left:0;
+
+right:0;
+
+top:0;
+
+height:90px;
+
+border-radius:32px 32px 100px 100px;
+
+background:
+
+linear-gradient(
+
+180deg,
+
+rgba(255,255,255,.35),
+
+transparent
+
+);
+
+pointer-events:none;
+
+}
+ background:
+    radial-gradient(
+    circle at top left,
+    rgba(255,95,162,.18),
+    transparent 40%);
+
+  pointer-events:none;
+}
+
+/* Бейдж */
+
+.badge{
+  display:inline-block;
+
+  padding:8px 14px;
+
+  border-radius:999px;
+
+  background:
+  rgba(255,255,255,.85);
+
+  color:var(--pink);
+
+  font-size:12px;
+  font-weight:700;
+
+  letter-spacing:.12em;
+  text-transform:uppercase;
+
+  margin-bottom:18px;
+
+  border:1px solid rgba(255,95,162,.15);
+}
+
+/* Заголовок */
+
+h2{
+  color:var(--text);
+  font-size:30px;
+  margin-bottom:8px;
+ text-shadow:
+  0 0 20px rgba(80,180,255,.18);
+}
+
+.subtitle{
+  color:var(--muted);
+  font-size:14px;
+  margin-bottom:28px;
+}
+
+/* Поля */
+
+input{
+  width:100%;
+
+  padding:15px 18px;
+
+  margin-bottom:14px;
+
+  border-radius:16px;
+
+  border:1px solid rgba(22,119,255,.15);
+
+  background:
+  rgba(255,255,255,.85);
+
+  font-size:15px;
+
+  transition:.25s;
+}
+
+input:focus{
+  outline:none;
+
+  border-color:var(--pink);
+
+  box-shadow:
+  0 0 0 4px rgba(255,95,162,.12);
+}
+
+/* Кнопка */
+
+button{
+ position:relative;
+ overflow:hidden;
+  width:100%;
+
+  border:none;
+
+  border-radius:16px;
+
+  padding:15px;
+
+  color:white;
+
+  font-size:15px;
+  font-weight:600;
+
+  cursor:pointer;
+
+  background:
+  linear-gradient(
+  135deg,
+  var(--blue),
+  var(--cyan),
+  var(--pink));
+
+  box-shadow:
+  0 15px 35px rgba(22,119,255,.28);
+
+  transition:.25s;
+}
+
+button::after{
+
+content:"";
+
+position:absolute;
+
+top:-60%;
+
+left:-40px;
+
+width:35px;
+
+height:220%;
+
+background:
+
+rgba(255,255,255,.45);
+
+transform:rotate(25deg);
+
+transition:.6s;
+
+}
+
+button:hover::after{
+
+left:120%;
+
+}
+
+button:hover{
+  transform:translateY(-3px);
+
+  box-shadow:
+  0 20px 45px rgba(22,119,255,.35);
+}
+
+/* Ошибка */
+
+.error{
+  display:none;
+
+  color:#d32f2f;
+
+  margin-bottom:14px;
+
+  font-size:14px;
+}
+
+/* Ссылка */
+
+.back-link{
+  display:inline-block;
+
+  margin-top:18px;
+
+  color:var(--blue);
+
+  text-decoration:none;
+
+  font-weight:600;
+}
+
+.back-link:hover{
+  color:var(--pink);
+}
+
+body::marker{
+    display:none;
+}
+
+.stars{
+
+    position:fixed;
+
+    inset:0;
+
+    pointer-events:none;
+
+    background-image:
+
+    radial-gradient(2px 2px at 15% 20%,rgba(255,255,255,.9),transparent),
+
+    radial-gradient(1.5px 1.5px at 40% 80%,rgba(110,220,255,.8),transparent),
+
+    radial-gradient(2px 2px at 72% 22%,rgba(255,180,220,.8),transparent),
+
+    radial-gradient(1.5px 1.5px at 90% 65%,rgba(255,255,255,.8),transparent),
+
+    radial-gradient(2px 2px at 55% 55%,rgba(140,220,255,.7),transparent),
+
+    radial-gradient(1px 1px at 25% 60%,rgba(255,255,255,.9),transparent);
+
+    background-size:300px 300px;
+
+    opacity:.55;
+
+}  
+   .stars{
+
+    animation:twinkle 8s infinite alternate;
+
+}
+
+@keyframes twinkle{
+
+    from{
+
+        opacity:.3;
+
+    }
+
+    to{
+
+        opacity:.7;
+
+    }
+
+}
+   .o2{
+
+opacity:.45;
+
+}
+
+.o5{
+
+opacity:.35;
+
+}
+
+.o7{
+
+opacity:.5;
+
+}
+
+
+/* ===== SUBTEXT DESIGN REFRESH · teacher access ===== */
+:root {--blue:#176fe5;--blue-dark:#1254b7;--cyan:#55d8ed;--pink:#9c8cff;--glass:rgba(255,255,255,.88);--text:#12385d;--muted:#6a849d}
+body {background:radial-gradient(ellipse at 14% 12%,rgba(80,211,226,.22),transparent 30rem),radial-gradient(ellipse at 88% 86%,rgba(156,140,255,.2),transparent 32rem),linear-gradient(135deg,#07172e,#0b3764 55%,#315d8a)}
+.login-card {border:1px solid rgba(255,255,255,.82);border-radius:34px;background:linear-gradient(145deg,rgba(255,255,255,.94),rgba(239,248,255,.84));box-shadow:0 34px 95px rgba(0,19,49,.32),inset 0 1px 0 #fff;backdrop-filter:blur(24px);padding:clamp(2rem,5vw,3.2rem)}
+.badge {box-shadow:0 12px 30px rgba(22,119,255,.14);letter-spacing:.13em}
+h2 {font-size:clamp(1.8rem,5vw,2.25rem);letter-spacing:-.04em;color:#12385d}
+.subtitle {line-height:1.7;color:#66829c}
+input {min-height:54px;border-radius:16px!important;border:1px solid rgba(73,151,220,.25)!important;background:rgba(255,255,255,.94)!important}
+input:focus {border-color:#4ca5ec!important;box-shadow:0 0 0 4px rgba(70,166,235,.14)!important}
+button {min-height:54px;border-radius:16px;background:linear-gradient(115deg,#1259c7,#168af0 58%,#49cce8);box-shadow:0 15px 34px rgba(22,119,255,.28)}
+button:hover {box-shadow:0 22px 44px rgba(22,119,255,.36)}
+.back-link {font-weight:700;text-underline-offset:4px}
+
+</style>
+</head>
+ <div class="stars"></div>
+    <div class="orb blue o1"></div>
+<div class="orb blue o2"></div>
+<div class="orb blue o3"></div>
+<div class="orb blue o4"></div>
+
+<div class="orb pink o5"></div>
+<div class="orb pink o6"></div>
+<div class="orb pink o7"></div>
+<div class="orb pink o8"></div>
+
+<div class="login-card">
+
+  <div class="badge">
+    ПРЕПОДАВАТЕЛЬ
+  </div>
+
+  <h2> Teachers' portal</h2>
+
+  <div class="subtitle">
+    Вход в личный кабинет преподавателя
+  </div>
+
+  <div id="error-msg" class="error"></div>
+
+  <input
+    type="text"
+    id="login"
+    placeholder="Логин"
+    autocomplete="username"
+  >
+
+  <input
+    type="password"
+    id="password"
+    placeholder="Пароль"
+    autocomplete="current-password"
+  >
+
+  <button onclick="handleLogin()">
+    Войти в систему
+  </button>
+
+  <a href="index.html" class="back-link">
+    ← Вернуться ко входу для учеников
+  </a>
+
+</div>
+    
+  <div id="password-change" style="display:none;position:relative;z-index:20;width:min(430px,calc(100% - 32px));margin:24px auto 0;background:#fff;border-radius:22px;padding:24px;box-shadow:0 18px 50px #001a3830">
+<h3 style="color:#12385d;margin:0 0 12px">Новый пароль преподавателя</h3>
+<input id="new-teacher-password" type="password" placeholder="Не менее 12 символов" autocomplete="new-password">
+<input id="confirm-teacher-password" type="password" placeholder="Повторите пароль" autocomplete="new-password">
+<button type="button" onclick="saveTeacherPassword()">Сохранить пароль</button></div>
+<script>
+const API_URL = "../api/index.php";
+function getCsrfToken(){const item=document.cookie.split("; ").find(p=>p.startsWith("subtext_csrf="));return item?decodeURIComponent(item.slice("subtext_csrf=".length)):"";}
+async function handleLogin(){
+ const login=document.getElementById("login").value.trim();
+ const password=document.getElementById("password").value;
+ const errorEl=document.getElementById("error-msg");
+ const btn=document.querySelector(".login-card button");
+ errorEl.style.display="none";
+ if(!login||!password){errorEl.textContent="Заполните все поля";errorEl.style.display="block";return;}
+ btn.disabled=true;btn.textContent="Проверка...";
+ try{
+  const res=await fetch(API_URL,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"teacher_login",login,password})});
+  const data=await res.json();
+  if(!res.ok||!data.success)throw new Error(data.error||"Ошибка авторизации");
+  if(data.must_change_password){
+   document.getElementById("password-change").style.display="block";
+   document.getElementById("login").disabled=true;document.getElementById("password").disabled=true;btn.style.display="none";
+   document.getElementById("login-card-subtitle").textContent="Для первого входа задайте постоянный пароль";
+   return;
+  }
+  location.href="teacher.html";
+ }catch(e){errorEl.textContent=e.message||"Ошибка соединения с сервером";errorEl.style.display="block";}
+ finally{if(btn.style.display!=="none"){btn.disabled=false;btn.textContent="Войти в систему";}}
+}
+async function saveTeacherPassword(){
+ const p=document.getElementById("new-teacher-password").value;
+ const c=document.getElementById("confirm-teacher-password").value;
+ const errorEl=document.getElementById("error-msg");
+ if(p.length<12||p!==c){errorEl.textContent=p.length<12?"Пароль должен содержать не менее 12 символов.":"Пароли не совпадают.";errorEl.style.display="block";return;}
+ try{
+  const res=await fetch(API_URL,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":getCsrfToken()},body:JSON.stringify({action:"teacher_change_password",password:p})});
+  const data=await res.json();if(!res.ok||!data.success)throw new Error(data.error||"Не удалось изменить пароль.");
+  location.href="teacher.html";
+ }catch(e){errorEl.textContent=e.message;errorEl.style.display="block";}
+}
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!document.getElementById("password-change").style.display.includes("block"))handleLogin();});
+</script>
+</body>
+</html>
+
+    
