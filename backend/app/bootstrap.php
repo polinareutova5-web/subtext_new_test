@@ -33,18 +33,73 @@ function appConfig(): array {
     return $config;
 }
 
-function db(): PDO {
-    static $pdo;
-    if ($pdo instanceof PDO) return $pdo;
-    $c = appConfig()['db'];
-    $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $c['host'], $c['port'], $c['name']);
-    $pdo = new PDO($dsn, $c['user'], $c['password'], [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
-    $pdo->exec("SET time_zone = '+00:00'");
-    return $pdo;
+final class MysqliStatement {
+    private mysqli_stmt $statement;
+    private ?mysqli_result $result = null;
+    public function __construct(mysqli_stmt $statement) { $this->statement=$statement; }
+    public function execute(array $params=[]): bool {
+        if($params){
+            $values=array_values($params);$types=str_repeat('s',count($values));$refs=[];
+            foreach($values as $i=>&$value)$refs[$i]=&$value;
+            $this->statement->bind_param($types,...$refs);
+        }
+        $this->statement->execute();
+        $this->result=$this->statement->get_result();
+        return true;
+    }
+    public function fetch(): array|false {
+        if(!$this->result)return false;
+        $row=$this->result->fetch_assoc();
+        return $row===null?false:$row;
+    }
+    public function fetchAll(?int $mode=null): array {
+        $rows=[];
+        while(($row=$this->fetch())!==false){
+            if($mode!==null && class_exists(PDO::class) && $mode===PDO::FETCH_COLUMN)$rows[]=array_values($row)[0]??null;
+            else $rows[]=$row;
+        }
+        return $rows;
+    }
+    public function fetchColumn(int $column=0): mixed {
+        $row=$this->fetch();
+        return $row===false?false:(array_values($row)[$column]??false);
+    }
+    public function rowCount(): int { return $this->statement->affected_rows; }
+}
+
+final class MysqliConnection {
+    private mysqli $connection;
+    public function __construct(array $config) {
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+        $this->connection=new mysqli($config['host'],$config['user'],$config['password'],$config['name'],(int)$config['port']);
+        $this->connection->set_charset('utf8mb4');
+        $this->connection->query("SET time_zone = '+00:00'");
+    }
+    public function prepare(string $sql): MysqliStatement {
+        return new MysqliStatement($this->connection->prepare($sql));
+    }
+    public function query(string $sql): MysqliStatement {
+        $statement=$this->connection->prepare($sql);
+        $wrapped=new MysqliStatement($statement);
+        $wrapped->execute();
+        return $wrapped;
+    }
+    public function exec(string $sql): int {
+        $this->connection->query($sql);
+        return $this->connection->affected_rows;
+    }
+    public function beginTransaction(): bool { return $this->connection->begin_transaction(); }
+    public function commit(): bool { return $this->connection->commit(); }
+    public function rollBack(): bool { return $this->connection->rollback(); }
+    public function inTransaction(): bool { return $this->connection->errno===0 && $this->connection->server_status & MYSQLI_SERVER_STATUS_IN_TRANS; }
+}
+
+function db(): MysqliConnection {
+    static $connection;
+    if($connection instanceof MysqliConnection)return $connection;
+    $c=appConfig()['db'];
+    $connection=new MysqliConnection($c);
+    return $connection;
 }
 
 function jsonResponse(array $body, int $status = 200): never {
