@@ -28,7 +28,7 @@ try{
     foreach($students as $student){
         $exists->execute([$student['id']]);
         if($exists->fetchColumn()){$skipped++;continue;}
-        $temporaryPassword=bin2hex(random_bytes(8));
+        $temporaryPassword=bin2hex(random_bytes(16));
         $insert->execute([uuid(),mb_strtolower((string)$student['legacy_id']),password_hash($temporaryPassword,PASSWORD_DEFAULT),$student['id']]);
         fputcsv($out,[$student['legacy_id'],$student['display_name'],$temporaryPassword]);
         $created++;
