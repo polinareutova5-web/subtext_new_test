@@ -170,6 +170,7 @@ Deno.serve(async (req) => {
     access_token: signIn.session.access_token,
     refresh_token: signIn.session.refresh_token,
     expires_at: signIn.session.expires_at,
-    user: { id: student.id, username: student.display_name },\n    must_change_password: student.must_change_password === true,
+    user: { id: student.id, username: student.display_name },
+    must_change_password: student.must_change_password === true,
   });
 });
