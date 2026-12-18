@@ -168,6 +168,13 @@ function clearSessionCookie(): void {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    setcookie('subtext_csrf', '', [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
+        'httponly' => false,
+        'samesite' => 'Strict',
+    ]);
 }
 
 function clientIpHash(): string {
