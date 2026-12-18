@@ -50,6 +50,15 @@ jobs:
           sudo apt-get install -y mysql-client
           mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE subtext_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
           mysql -h127.0.0.1 -uroot -proot subtext_ci < database/mysql/001_schema.sql
+      - name: Test mysqli adapter against CI MySQL
+        env:
+          APP_KEY: ci-test-secret-key-with-more-than-32-characters
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: subtext_ci
+          DB_USER: root
+          DB_PASSWORD: root
+        run: php backend/tests/db_smoke.php
       - name: Check required migration tables
         run: |
           for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging; do
