@@ -52,11 +52,8 @@ Deno.serve(async (req) => {
   if (action === "set_password") {
     const expectedToken = Deno.env.get("STUDENT_PASSWORD_ADMIN_TOKEN");
     const suppliedToken = req.headers.get("x-student-admin-token") || "";
-    if (!expectedToken || suppliedToken.length !== expectedToken.length ||
-      !crypto.subtle.timingSafeEqual
-    ) {
-      // The secret is checked below using a constant-time byte comparison.
-      if (!expectedToken) return json({ success: false, error: "Password administration is not configured" }, 503);
+    if (!expectedToken) {
+      return json({ success: false, error: "Password administration is not configured" }, 503);
     }
     const expectedBytes = new TextEncoder().encode(expectedToken || "");
     const suppliedBytes = new TextEncoder().encode(suppliedToken);
