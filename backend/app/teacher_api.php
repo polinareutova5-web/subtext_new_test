@@ -126,7 +126,7 @@ function teacherApi(string $action,array $input): never {
 
     if($action==='teacher_get_homework'){
         if(!$courseIds)jsonResponse(['success'=>true,'homework'=>[]]);
-        $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.storage_path,h.file_url,h.status,h.submitted_at,h.teacher_feedback,
+        $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.file_url,h.storage_path IS NOT NULL AS has_private_file,h.status,h.submitted_at,h.teacher_feedback,
             s.legacy_id AS student_id,s.display_name,c.code AS course
             FROM homework_submissions h JOIN student_profiles s ON s.id=h.student_id JOIN course_catalog c ON c.id=h.course_id
             WHERE '.$filter.' ORDER BY h.submitted_at DESC LIMIT 300');$q->execute($courseIds);
@@ -189,7 +189,7 @@ function teacherApi(string $action,array $input): never {
     if($action==='teacher_update_progress'){
         $studentId=(string)($input['studentProfileId']??'');$progress=filter_var($input['progress']??null,FILTER_VALIDATE_FLOAT);
         $level=trim((string)($input['level']??''));$rank=trim((string)($input['schoolRank']??''));$top=trim((string)($input['schoolTopText']??''));
-        if(!$courseIds||$studentId===''||$progress===false||$progress<0||$progress>100)jsonResponse(['success'=>false,'error'=>'Проверьте ученика и прогресс (0–100).'],400);
+        if(count($courses)!==1||$studentId===''||$progress===false||$progress<0||$progress>100)jsonResponse(['success'=>false,'error'=>'Проверьте ученика и прогресс (0–100).'],400);
         $q=db()->prepare('SELECT sc.student_id,sc.course_id FROM student_courses sc WHERE sc.student_id=? AND sc.course_id IN ('.placeholders(count($courseIds)).') AND sc.status="active" LIMIT 1');
         $q->execute(array_merge([$studentId],$courseIds));$enrollment=$q->fetch();
         if(!$enrollment)jsonResponse(['success'=>false,'error'=>'Ученик не относится к назначенному предмету.'],403);
@@ -294,6 +294,65 @@ function teacherApi(string $action,array $input): never {
             }catch(Throwable $e){db()->rollBack();throw $e;}
         }
         audit((string)$teacher['account_id'],'teacher.achievement_saved','achievement',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
+    }
+
+
+    if($action==='teacher_get_orders'){
+        if(!$courseIds)jsonResponse(['success'=>true,'orders'=>[]]);
+        $q=db()->prepare('SELECT o.id,o.item_title,o.price,o.status,o.created_at,s.legacy_id AS student_id,s.display_name,c.code AS course
+            FROM shop_orders o JOIN student_profiles s ON s.id=o.student_id JOIN course_catalog c ON c.id=o.course_id
+            WHERE o.'.$filter.' ORDER BY o.created_at DESC LIMIT 300');
+        $q->execute($courseIds);jsonResponse(['success'=>true,'orders'=>$q->fetchAll()]);
+    }
+
+    if($action==='teacher_save_individual_slot'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
+        if($operation==='delete'){
+            $q=db()->prepare('SELECT status FROM individual_slots WHERE id=? AND course_id=?');$q->execute([$id,$courseId]);$row=$q->fetch();
+            if(!$row||$row['status']==='booked')jsonResponse(['success'=>false,'error'=>'Нельзя удалить забронированный слот.'],409);
+            db()->prepare('DELETE FROM individual_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+            audit((string)$teacher['account_id'],'teacher.individual_slot_deleted','individual_slot',$id);jsonResponse(['success'=>true]);
+        }
+        $date=(string)($input['date']??'');$time=(string)($input['time']??'');$contact=trim((string)($input['contact']??''));
+        if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time))jsonResponse(['success'=>false,'error'=>'Укажите дату и время в формате ГГГГ-ММ-ДД и ЧЧ:ММ.'],400);
+        $dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',"$date $time",new DateTimeZone(appConfig()['timezone']));
+        if(!$dt)jsonResponse(['success'=>false,'error'=>'Некорректные дата или время.'],400);
+        $utc=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        if($id!==''){
+            $q=db()->prepare('SELECT status FROM individual_slots WHERE id=? AND course_id=?');$q->execute([$id,$courseId]);$row=$q->fetch();
+            if(!$row||$row['status']==='booked')jsonResponse(['success'=>false,'error'=>'Нельзя менять забронированный слот.'],409);
+            db()->prepare('UPDATE individual_slots SET starts_at=?,legacy_date_text=?,legacy_time_text=?,contact=?,status="available" WHERE id=? AND course_id=?')
+                ->execute([$utc,$date,$time,$contact!==''?$contact:null,$id,$courseId]);
+        }else{
+            $id=uuid();db()->prepare('INSERT INTO individual_slots(id,course_id,starts_at,legacy_date_text,legacy_time_text,status,contact) VALUES(?,?,?,?,?,"available",?)')
+                ->execute([$id,$courseId,$utc,$date,$time,$contact!==''?$contact:null]);
+        }
+        audit((string)$teacher['account_id'],'teacher.individual_slot_saved','individual_slot',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
+    }
+
+    if($action==='teacher_save_group_slot'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
+        if($operation==='delete'){
+            $q=db()->prepare('SELECT COUNT(*) FROM group_bookings WHERE group_slot_id=?');$q->execute([$id]);
+            if((int)$q->fetchColumn()>0)jsonResponse(['success'=>false,'error'=>'Нельзя удалить группу с записями учеников.'],409);
+            db()->prepare('DELETE FROM group_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+            audit((string)$teacher['account_id'],'teacher.group_slot_deleted','group_slot',$id);jsonResponse(['success'=>true]);
+        }
+        $date=(string)($input['date']??'');$time=(string)($input['time']??'');$title=trim((string)($input['title']??''));$capacity=filter_var($input['capacity']??2,FILTER_VALIDATE_INT);
+        if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||$title===''||mb_strlen($title)>255||$capacity===false||$capacity<1||$capacity>100)jsonResponse(['success'=>false,'error'=>'Проверьте название, дату, время и вместимость группы.'],400);
+        $dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',"$date $time",new DateTimeZone(appConfig()['timezone']));
+        if(!$dt)jsonResponse(['success'=>false,'error'=>'Некорректные дата или время.'],400);
+        $utc=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        if($id!==''){
+            db()->prepare('UPDATE group_slots SET starts_at=?,legacy_date_text=?,legacy_time_text=?,title=?,capacity=?,status="open" WHERE id=? AND course_id=?')
+                ->execute([$utc,$date,$time,$title,$capacity,$id,$courseId]);
+        }else{
+            $id=uuid();db()->prepare('INSERT INTO group_slots(id,course_id,starts_at,legacy_date_text,legacy_time_text,title,capacity,status) VALUES(?,?,?,?,?,?,?,"open")')
+                ->execute([$id,$courseId,$utc,$date,$time,$title,$capacity]);
+        }
+        audit((string)$teacher['account_id'],'teacher.group_slot_saved','group_slot',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
     }
 
     if($action==='teacher_update_order'){
