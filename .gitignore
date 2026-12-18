@@ -10,3 +10,10 @@ backend/logs/
 *student-initial-passwords*.csv
 *temporary-passwords*.csv
 backend/config.local.php
+
+# Private workbook exports and local data snapshots
+*.jsonl
+!backend/tests/fixtures/import_smoke.jsonl
+*.csv
+!*.example.csv
+*.dump
