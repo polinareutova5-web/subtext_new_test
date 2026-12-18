@@ -10,8 +10,8 @@ def without_scripts(value: str) -> str:
 for name in ("index.html", "lk.html"):
     original = (ROOT / name).read_text(encoding="utf-8")
     staged = (STAGING / name).read_text(encoding="utf-8")
-    original_markup = re.sub(r'\\n{3,}', '\\n\\n', without_scripts(original))
-    staged_markup = re.sub(r'\\n{3,}', '\\n\\n', without_scripts(staged))
+    original_markup = re.sub(r'\n{3,}', '\n\n', without_scripts(original))
+    staged_markup = re.sub(r'\n{3,}', '\n\n', without_scripts(staged))
     if name == "index.html":
         staged_markup = staged_markup.replace("teacher-portal.html", "teacher-login.html")
     assert original_markup == staged_markup, f"{name}: non-script markup changed"
