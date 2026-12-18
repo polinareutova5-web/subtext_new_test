@@ -634,7 +634,7 @@ function sendSupport(userId, text) {
         message,
         '',
         'Ответьте ученику через привычную систему техподдержки в Subtext.'
-      ].join('\\n'),
+      ].join('\n'),
       name: 'Subtext — техподдержка'
     });
     emailSent = true;
