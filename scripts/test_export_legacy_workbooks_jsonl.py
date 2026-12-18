@@ -6,7 +6,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
-from export_legacy_workbooks_jsonl import export_workbook
+from export_legacy_workbooks_jsonl import MAIN_SHEETS, export_workbook
 
 
 class ExportLegacyWorkbookTests(unittest.TestCase):
@@ -34,26 +34,24 @@ class ExportLegacyWorkbookTests(unittest.TestCase):
             self.assertNotIn("secret", text)
             self.assertNotIn('"sheet_name":"Доступ"', text)
 
-    def test_teacher_access_export_omits_plaintext_password_column(self) -> None:
+    def test_teacher_access_sheet_is_excluded_entirely(self) -> None:
+        self.assertNotIn("Доступ", MAIN_SHEETS)
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "access.xlsx"
             book = Workbook()
             sheet = book.active
             sheet.title = "Доступ"
             sheet.append(["login", "password", "name", "courses", "access"])
-            sheet.append(["teacher-a", "do-not-export-this", "Teacher A", "english,spanish", "full"])
+            sheet.append(["teacher-a", "do-not-export-this", "Teacher A", "english", "full"])
             book.save(path)
             book.close()
 
             from io import StringIO
             output = StringIO()
-            count = export_workbook(path, {"Доступ"}, "batch-test", output)
-            exported = output.getvalue()
-            self.assertEqual(count, 1)
-            self.assertIn('"legacy_login":"teacher-a"', exported)
-            self.assertIn('"courses":"english,spanish"', exported)
-            self.assertNotIn("password", exported)
-            self.assertNotIn("do-not-export-this", exported)
+            count = export_workbook(path, MAIN_SHEETS, "batch-test", output)
+            self.assertEqual(count, 0)
+            self.assertNotIn("teacher-a", output.getvalue())
+            self.assertNotIn("do-not-export-this", output.getvalue())
 
     def test_json_values_are_safe_for_dates_and_nan(self) -> None:
         from datetime import datetime
