@@ -132,3 +132,16 @@ For an owner account with all active courses:
 `php backend/bin/provision_teacher_account.php <login> "<Owner name>" "*" owner /private/owner-credentials.csv`
 
 The output directory must already exist outside the public web root. The CSV is created with restrictive permissions (0600). Do not reuse plaintext passwords from the old Google Sheets access sheet.
+
+
+## Winter Wish Contest history
+
+The public contest form and live map use `/api/contest.php`. To migrate historical entries, export the old contest sheet to CSV with columns `signature,wish,lesson,treeType,date,x,y`. Run a dry run first:
+
+`php backend/bin/import_winter_contest_csv.php /private/winter-wishes.csv`
+
+Review the counts, then import:
+
+`php backend/bin/import_winter_contest_csv.php /private/winter-wishes.csv --apply`
+
+The importer assumes the old public form's required consent checkbox was accepted for every exported row. It skips malformed rows and duplicate signatures. Keep the CSV outside the public directory and remove it after migration.
