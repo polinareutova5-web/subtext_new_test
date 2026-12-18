@@ -87,7 +87,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 
 ## Workbook migration tools
 
-1. Export only the approved sheets to a private JSONL file (the access sheet is sanitized: password column B is omitted):
+1. Export only the approved sheets to a private JSONL file (the entire `Доступ` sheet is excluded):
    `python scripts/export_legacy_workbooks_jsonl.py --main /private/Subtext_main.xlsx --course /private/Subtext_english.xlsx --batch-id 2026-12-18 --output /private/subtext-export.jsonl`
 2. Run a dry-run report:
    `php backend/bin/import_legacy_jsonl.php /private/subtext-export.jsonl english`
@@ -98,7 +98,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 
 The exporter allowlists only student, progress, support, notification and course-operation sheets. It excludes the entire Доступ sheet, the private CRM notebook and the accounting sheet. The importer independently rejects any JSONL containing Доступ, База данных учеников or Бухгалтерия. The importer stores raw allowlisted rows in private staging and transforms the known fields into MySQL relations. It is designed to be re-runnable using legacy row keys.
 
-Do not commit the private JSONL export or the temporary-password CSV. Keep them outside the repository and public document root, transfer credentials through a controlled channel, then securely delete the temporary export. Do not use production data until the staging importer has been validated and the old teacher workflow bridge is ready.
+Do not commit the private JSONL export or the temporary-password CSV. Keep them outside the repository and public document root, transfer credentials through a controlled channel, then securely delete the temporary export. Do not use production data until the staging importer and student, teacher, admin and contest workflows have been validated.
 
 
 
