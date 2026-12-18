@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGING = ROOT / "backend" / "public" / "student"
 
 def without_scripts(value: str) -> str:
-    return re.sub(r"<script\\b[^>]*>.*?</script\\s*>", "", value, flags=re.I | re.S)
+    return re.sub(r"<script\b[^>]*>.*?</script\s*>", "", value, flags=re.I | re.S)
 
 for name in ("index.html", "lk.html"):
     original = (ROOT / name).read_text(encoding="utf-8")
@@ -15,8 +15,8 @@ for name in ("index.html", "lk.html"):
     if name == "index.html":
         staged_markup = staged_markup.replace("teacher-portal.html", "teacher-login.html")
     assert original_markup == staged_markup, f"{name}: non-script markup changed"
-    original_styles = re.findall(r"<style\\b[^>]*>(.*?)</style>", original, flags=re.I | re.S)
-    staged_styles = re.findall(r"<style\\b[^>]*>(.*?)</style>", staged, flags=re.I | re.S)
+    original_styles = re.findall(r"<style\b[^>]*>(.*?)</style>", original, flags=re.I | re.S)
+    staged_styles = re.findall(r"<style\b[^>]*>(.*?)</style>", staged, flags=re.I | re.S)
     assert original_styles == staged_styles, f"{name}: CSS changed"
 
 original_js = (ROOT / "subtext.js").read_text(encoding="utf-8")
