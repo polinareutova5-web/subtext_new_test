@@ -67,7 +67,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 - No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
 - The current student HTML/JS still points at the existing adapter and must not be switched to this backend until the teacher-workflow compatibility bridge and student parity tests are complete.
 - Teacher-side record creation/editing endpoints are not part of this phase.
-- Homework file storage requires a private writable path and the PHP ZIP extension for DOCX/PPTX content validation. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
+- Homework file storage requires a private writable path. DOCX/PPTX archive structures are validated without requiring the optional PHP ZIP extension. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
 - Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
 
 ## Verification gates before cutover
