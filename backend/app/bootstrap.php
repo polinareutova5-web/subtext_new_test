@@ -26,6 +26,8 @@ function appConfig(): array {
         ],
         'session_ttl_hours' => max(1, min(720, (int)$read('SESSION_TTL_HOURS', '720'))),
         'homework_storage_path' => $read('HOMEWORK_STORAGE_PATH', ''),
+        'support_email_to' => $read('SUPPORT_EMAIL_TO', 'subtextschool@gmail.com'),
+        'support_email_from' => $read('SUPPORT_EMAIL_FROM', ''),
     ];
     if (strlen((string)$config['key']) < 32) throw new RuntimeException('Application secret is not configured.');
     if ($config['db']['name'] === '' || $config['db']['user'] === '') throw new RuntimeException('Database connection is not configured.');
