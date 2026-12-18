@@ -108,26 +108,13 @@ function getOrCreateStudent(MysqliConnection $pdo,array $p): ?string {
         ->execute([$id,$legacy,$name,$coins,$lessons!==null?(int)$lessons:null,$joined!==null?(string)$joined:null,$link,$schedule,$avatar]);
     return $id;
 }
-function importTeacher(MysqliConnection $pdo,array $p): void {
-    $login=trim((string)($p['legacy_login'] ?? ''));if($login==='')return;
-    $name=trim((string)($p['display_name'] ?? 'Преподаватель'));
-    $q=$pdo->prepare('SELECT id FROM teacher_profiles WHERE legacy_login=?');$q->execute([$login]);$id=$q->fetchColumn();
-    if($id)$pdo->prepare('UPDATE teacher_profiles SET display_name=? WHERE id=?')->execute([$name,$id]);
-    else {$id=uuid();$pdo->prepare('INSERT INTO teacher_profiles(id,display_name,legacy_login) VALUES(?,?,?)')->execute([$id,$name,$login]);}
-    foreach(listValues($p['courses'] ?? '') as $raw){
-        $code=courseCode($raw);$cid=courseId($pdo,$code);
-        $level=strtolower(trim((string)($p['access_level'] ?? 'teacher'))) ?: 'teacher';
-        $pdo->prepare('INSERT INTO teacher_courses(id,teacher_id,course_id,access_level) VALUES(?,?,?,?) ON DUPLICATE KEY UPDATE access_level=VALUES(access_level),is_active=1')
-            ->execute([uuid(),$id,$cid,$level]);
-    }
-}
+
 function upsertStudentCourse(MysqliConnection $pdo,string $studentId,string $code): void {
     $cid=courseId($pdo,$code);
     $pdo->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active") ON DUPLICATE KEY UPDATE status="active"')
         ->execute([uuid(),$studentId,$cid]);
 }
 function importMainRow(MysqliConnection $pdo,string $sheet,array $p,int $row): void {
-    if($sheet==='Доступ'){importTeacher($pdo,$p);return;}
     if($sheet==='Лист1'){
         $sid=getOrCreateStudent($pdo,$p);if(!$sid)return;
         foreach(listValues(val($p,['subject','subjects','course','courses','предмет'],7,'')) as $raw)upsertStudentCourse($pdo,$sid,courseCode($raw));
@@ -269,7 +256,9 @@ while(($line=fgets($handle))!==false){
     if(trim($line)==='')continue;
     $record=json_decode($line,true);
     if(!is_array($record)||!isset($record['sheet_name'],$record['payload'],$record['source_row']))throw new RuntimeException('Invalid JSONL record.');
-    $sheet=(string)$record['sheet_name'];$counts[$sheet]=($counts[$sheet]??0)+1;$records[]=$record;
+    $sheet=(string)$record['sheet_name'];
+    if(in_array($sheet,['Доступ','База данных учеников','Бухгалтерия'],true))throw new RuntimeException('Forbidden source sheet in import file: '.$sheet);
+    $counts[$sheet]=($counts[$sheet]??0)+1;$records[]=$record;
 }
 fclose($handle);
 echo "Rows: ".count($records)."\n";
@@ -282,7 +271,7 @@ try{
     foreach($records as $r)$stage->execute([(string)($r['batch_id']??'manual'),(string)($r['source_file']??basename($inputPath)),(string)$r['sheet_name'],(int)$r['source_row'],json_encode($r['payload'],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)]);
     foreach($records as $r){
         $sheet=(string)$r['sheet_name'];$payload=(array)$r['payload'];$row=(int)$r['source_row'];
-        if(in_array($sheet,['Лист1','Прогресс','Поддержка','Уведомления','Доступ'],true))importMainRow($pdo,$sheet,$payload,$row);
+        if(in_array($sheet,['Лист1','Прогресс','Поддержка','Уведомления'],true))importMainRow($pdo,$sheet,$payload,$row);
         else importCourseRow($pdo,$sheet,$payload,$row,$defaultCourse);
     }
     $pdo->commit();
