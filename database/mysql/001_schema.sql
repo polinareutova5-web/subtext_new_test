@@ -302,11 +302,23 @@ CREATE TABLE IF NOT EXISTS support_messages (
   course_id CHAR(36) NULL,
   question TEXT NOT NULL,
   answer TEXT NULL,
+  answered_by_teacher_id CHAR(36) NULL,
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   answered_at DATETIME(6) NULL,
   KEY idx_support_student_date (student_id, created_at),
   CONSTRAINT fk_support_student FOREIGN KEY (student_id) REFERENCES student_profiles(id),
-  CONSTRAINT fk_support_course FOREIGN KEY (course_id) REFERENCES course_catalog(id) ON DELETE SET NULL
+  CONSTRAINT fk_support_course FOREIGN KEY (course_id) REFERENCES course_catalog(id) ON DELETE SET NULL,
+  CONSTRAINT fk_support_answer_teacher FOREIGN KEY (answered_by_teacher_id) REFERENCES teacher_profiles(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS support_message_recipients (
+  message_id CHAR(36) NOT NULL,
+  teacher_id CHAR(36) NOT NULL,
+  status ENUM('new','seen','answered') NOT NULL DEFAULT 'new',
+  notified_at DATETIME(6) NULL,
+  PRIMARY KEY (message_id, teacher_id),
+  CONSTRAINT fk_smr_message FOREIGN KEY (message_id) REFERENCES support_messages(id) ON DELETE CASCADE,
+  CONSTRAINT fk_smr_teacher FOREIGN KEY (teacher_id) REFERENCES teacher_profiles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS auth_accounts (
