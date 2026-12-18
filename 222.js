@@ -651,6 +651,11 @@ function sendSupport(userId, text) {
   });
 }
 
+// Run this once manually in the Apps Script editor to grant email-sending permission.
+function authorizeSupportEmail() {
+  MailApp.getRemainingDailyQuota();
+}
+
 function updateUserCoins(userId, newCoins) {
   const sheet = openUsersSheet('Лист1');
   const rows = sheet.getDataRange().getValues();
