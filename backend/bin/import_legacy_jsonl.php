@@ -146,8 +146,13 @@ function importMainRow(MysqliConnection $pdo,string $sheet,array $p,int $row): v
         $sid=studentId($pdo,trim((string)val($p,['userId','user_id','id'],1,'')));if(!$sid)return;
         $legacy='support:'.$row;$date=dateTimeValue(val($p,['date','Дата','created_at'],0,'')) ?: gmdate('Y-m-d H:i:s');
         $question=(string)val($p,['question','вопрос'],2,'');$answer=(string)val($p,['answer','ответ'],3,'');
-        $pdo->prepare('INSERT INTO support_messages(id,legacy_id,student_id,question,answer,created_at,answered_at) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE question=VALUES(question),answer=VALUES(answer)')
+        $pdo->prepare('INSERT INTO support_messages(id,legacy_id,student_id,question,answer,created_at,answered_at) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE question=VALUES(question),answer=VALUES(answer),answered_at=VALUES(answered_at)')
             ->execute([uuid(),$legacy,$sid,$question,$answer,$date,$answer!==''?$date:null]);
+        $q=$pdo->prepare('SELECT id FROM support_messages WHERE legacy_id=?');$q->execute([$legacy]);$messageId=(string)$q->fetchColumn();
+        $recipients=$pdo->prepare('SELECT DISTINCT tc.teacher_id FROM teacher_courses tc JOIN student_courses sc ON sc.course_id=tc.course_id WHERE sc.student_id=? AND sc.status="active" AND tc.is_active=1');
+        $recipients->execute([$sid]);
+        $insertRecipient=$pdo->prepare('INSERT IGNORE INTO support_message_recipients(message_id,teacher_id,status) VALUES(?,?,?)');
+        foreach($recipients->fetchAll() as $teacher)$insertRecipient->execute([$messageId,$teacher['teacher_id'],$answer!==''?'answered':'new']);
         return;
     }
     if($sheet==='Уведомления'){
