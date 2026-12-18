@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS group_slots (
   starts_at DATETIME(6) NOT NULL,
   title VARCHAR(255) NOT NULL,
   capacity INT NOT NULL DEFAULT 2,
+  legacy_booked_count INT NULL,
   status VARCHAR(32) NOT NULL DEFAULT 'open',
   created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   UNIQUE KEY uq_group_legacy (course_id, legacy_id),
