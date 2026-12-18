@@ -29,6 +29,7 @@ Legend:
 - [x] Course materials.
 - [x] Shop catalogue and transactional purchase/coin deduction.
 - [x] Achievements and student awards.
+- [~] Contest page is copied unchanged in staging but still uses its legacy Apps Script endpoint; migrate or bridge it before retiring Google Apps Script.
 - [~] Import and reconcile real English course content.
 - [ ] Export/import every other active course workbook referenced by the legacy Apps Script.
 - [ ] Compare the rendered student cabinet against the current production UI on desktop and mobile; markup/CSS were copied unchanged, but a browser comparison is still required.
