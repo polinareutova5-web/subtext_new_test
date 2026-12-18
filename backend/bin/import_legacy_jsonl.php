@@ -69,15 +69,15 @@ function courseAliases(string $code): array {
     ];
     return $map[courseCode($code)] ?? [courseCode($code)];
 }
-function courseId(PDO $pdo,string $code): string {
+function courseId(MysqliConnection $pdo,string $code): string {
     $q=$pdo->prepare('SELECT id FROM course_catalog WHERE code=? AND is_active=1');$q->execute([courseCode($code)]);$id=$q->fetchColumn();
     if(!$id)throw new RuntimeException('Unknown course code: '.$code);
     return (string)$id;
 }
-function studentId(PDO $pdo,string $legacyId): ?string {
+function studentId(MysqliConnection $pdo,string $legacyId): ?string {
     if($legacyId==='')return null;$q=$pdo->prepare('SELECT id FROM student_profiles WHERE legacy_id=?');$q->execute([$legacyId]);$id=$q->fetchColumn();return $id?(string)$id:null;
 }
-function getOrCreateStudent(PDO $pdo,array $p): ?string {
+function getOrCreateStudent(MysqliConnection $pdo,array $p): ?string {
     $legacy=trim((string)val($p,['userId','user_id','id'],0,''));
     if($legacy==='')return null;
     $name=trim((string)val($p,['username','name','имя'],1,'Ученик'));
@@ -98,7 +98,7 @@ function getOrCreateStudent(PDO $pdo,array $p): ?string {
         ->execute([$id,$legacy,$name,$coins,$lessons!==null?(int)$lessons:null,$joined!==null?(string)$joined:null,$link,$schedule,$avatar]);
     return $id;
 }
-function importTeacher(PDO $pdo,array $p): void {
+function importTeacher(MysqliConnection $pdo,array $p): void {
     $login=trim((string)($p['legacy_login'] ?? ''));if($login==='')return;
     $name=trim((string)($p['display_name'] ?? 'Преподаватель'));
     $q=$pdo->prepare('SELECT id FROM teacher_profiles WHERE legacy_login=?');$q->execute([$login]);$id=$q->fetchColumn();
@@ -111,12 +111,12 @@ function importTeacher(PDO $pdo,array $p): void {
             ->execute([uuid(),$id,$cid,$level]);
     }
 }
-function upsertStudentCourse(PDO $pdo,string $studentId,string $code): void {
+function upsertStudentCourse(MysqliConnection $pdo,string $studentId,string $code): void {
     $cid=courseId($pdo,$code);
     $pdo->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active") ON DUPLICATE KEY UPDATE status="active"')
         ->execute([uuid(),$studentId,$cid]);
 }
-function importMainRow(PDO $pdo,string $sheet,array $p,int $row): void {
+function importMainRow(MysqliConnection $pdo,string $sheet,array $p,int $row): void {
     if($sheet==='Доступ'){importTeacher($pdo,$p);return;}
     if($sheet==='Лист1'){
         $sid=getOrCreateStudent($pdo,$p);if(!$sid)return;
@@ -150,7 +150,7 @@ function importMainRow(PDO $pdo,string $sheet,array $p,int $row): void {
         $q=$pdo->prepare('SELECT id FROM notifications WHERE legacy_id=?');$q->execute([$legacy]);$nid=(string)$q->fetchColumn();
         $target=trim((string)val($p,['userId','user_id','Получатели'],2,''));
         $targets=($target===''||in_array(strtolower($target),['all','*'],true))
-            ? $pdo->query('SELECT id FROM student_profiles WHERE is_active=1')->fetchAll(PDO::FETCH_COLUMN)
+            ? array_column($pdo->query('SELECT id FROM student_profiles WHERE is_active=1')->fetchAll(),'id')
             : listValues($target);
         $readBy=listValues(val($p,['readBy','read_by'],7,''));$status=strtolower(trim((string)val($p,['Статус','status'],5,'')));
         $readAll=in_array($status,['read','прочитано'],true);
@@ -159,7 +159,7 @@ function importMainRow(PDO $pdo,string $sheet,array $p,int $row): void {
         return;
     }
 }
-function importCourseRow(PDO $pdo,string $sheet,array $p,int $row,string $defaultCourse): void {
+function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,string $defaultCourse): void {
     $code=$defaultCourse;
     if($sheet==='ДЗ')$code=courseCode(val($p,['course','subject'],9,$defaultCourse));
     $cid=courseId($pdo,$code);$legacy=(string)$row;
