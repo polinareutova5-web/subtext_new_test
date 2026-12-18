@@ -30,4 +30,12 @@ cabinet_marker = "async function loadCabinet()"
 assert original_js[original_js.index(marker):original_js.index(load_marker)] == staged_js[staged_js.index(marker):staged_js.index(load_marker)], "Student rendering code changed"
 assert original_js[original_js.index(cabinet_marker):] == staged_js[staged_js.index(cabinet_marker):], "Student cabinet behavior code changed after loadData"
 assert (ROOT / "contest.html").read_bytes() == (STAGING / "contest.html").read_bytes(), "Contest page was changed"
+teacher_page = (STAGING / "teacher.html").read_text(encoding="utf-8")
+assert 'teacher-admin.js' in teacher_page, "Teacher management controls are not loaded"
+assert "/api/contest.php" in (STAGING / "contest.html").read_text(encoding="utf-8"), "Contest is not connected to the PHP API"
+for public_file in list(STAGING.glob("*.html")) + list(STAGING.glob("*.js")):
+    content = public_file.read_text(encoding="utf-8").lower()
+    assert "script.google.com" not in content and "google.script.run" not in content, f"{public_file.name}: Apps Script dependency remains"
+    assert "supabase" not in content, f"{public_file.name}: Supabase dependency remains"
+
 print("Student staging visual/behavior parity checks passed.")
