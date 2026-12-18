@@ -53,8 +53,5 @@ create policy "support student ask enrolled" on public.support_messages
 revoke update on public.notification_recipients from anon, authenticated;
 grant update (read_at) on public.notification_recipients to authenticated;
 
--- RPC booking inserts a schedule row with ON CONFLICT DO NOTHING. This unique
--- index makes retries safe and prevents duplicate schedule entries per source.
-create unique index if not exists schedule_entries_source_unique_idx
-  on public.schedule_entries(enrollment_id, source, source_id)
-  where source_id is not null;
+-- Migration 004 already created the unique source index used by booking RPCs.
+-- No duplicate index is created here.
