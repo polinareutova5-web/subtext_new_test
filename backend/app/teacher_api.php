@@ -96,6 +96,117 @@ function teacherApi(string $action,array $input): never {
     }
 
     $teacher=currentTeacher();
+
+    // Owner/admin workspace: all permissions are checked on the server, never trusted from the browser.
+    if(str_starts_with($action,'teacher_admin_')){
+        if(!in_array($teacher['account_type'],['owner','admin'],true)){
+            jsonResponse(['success'=>false,'error'=>'Этот раздел доступен только администратору.'],403);
+        }
+        $actor=(string)$teacher['account_id'];
+        if($action==='teacher_admin_get_overview'){
+            $q=db()->prepare('SELECT id,code,name,sort_order FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');$q->execute();$adminCourses=$q->fetchAll();
+            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.is_active,GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses
+                FROM student_profiles s LEFT JOIN student_courses sc ON sc.student_id=s.id AND sc.status="active"
+                LEFT JOIN course_catalog c ON c.id=sc.course_id AND c.is_active=1
+                GROUP BY s.id ORDER BY s.display_name LIMIT 1000');$q->execute();$adminStudents=$q->fetchAll();
+            $q=db()->prepare('SELECT t.id,t.display_name,t.legacy_login,t.role,t.is_active,a.account_type,
+                GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses
+                FROM teacher_profiles t LEFT JOIN auth_accounts a ON a.teacher_id=t.id
+                LEFT JOIN teacher_courses tc ON tc.teacher_id=t.id AND tc.is_active=1
+                LEFT JOIN course_catalog c ON c.id=tc.course_id AND c.is_active=1
+                GROUP BY t.id,a.account_type ORDER BY t.display_name LIMIT 500');$q->execute();$adminTeachers=$q->fetchAll();
+            jsonResponse(['success'=>true,'courses'=>$adminCourses,'students'=>$adminStudents,'teachers'=>$adminTeachers]);
+        }
+
+        if($action==='teacher_admin_create_course'){
+            $code=strtolower(trim((string)($input['code']??'')));$name=trim((string)($input['name']??''));
+            if(!preg_match('/^[a-z][a-z0-9_-]{1,63}$/',$code)||$name===''||mb_strlen($name)>120){
+                jsonResponse(['success'=>false,'error'=>'Код предмета: латинские буквы и цифры, от 2 до 64 символов. Название — до 120 символов.'],400);
+            }
+            $q=db()->prepare('SELECT id FROM course_catalog WHERE code=?');$q->execute([$code]);
+            if($q->fetch())jsonResponse(['success'=>false,'error'=>'Такой код предмета уже существует.'],409);
+            $q=db()->prepare('SELECT COALESCE(MAX(sort_order),0)+10 FROM course_catalog');$q->execute();$sort=(int)$q->fetchColumn();
+            $id=uuid();db()->prepare('INSERT INTO course_catalog(id,code,name,sort_order,is_active) VALUES(?,?,?,?,1)')->execute([$id,$code,$name,$sort]);
+            db()->prepare('INSERT INTO course_aliases(alias_normalized,course_id) VALUES(?,?)')->execute([$code,$id]);
+            audit($actor,'admin.course_created','course',$id,['code'=>$code]);
+            jsonResponse(['success'=>true,'course'=>['id'=>$id,'code'=>$code,'name'=>$name]]);
+        }
+
+        if($action==='teacher_admin_create_student'){
+            $legacyId=trim((string)($input['legacyId']??''));$displayName=trim((string)($input['displayName']??''));$courseCodes=$input['courseCodes']??[];
+            if(!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/',$legacyId)||$displayName===''||mb_strlen($displayName)>190||!is_array($courseCodes)||!$courseCodes){
+                jsonResponse(['success'=>false,'error'=>'Укажите корректный ID, имя ученика и хотя бы один предмет.'],400);
+            }
+            $courseCodes=array_values(array_unique(array_map(fn($v)=>strtolower(trim((string)$v)),$courseCodes)));
+            if(count($courseCodes)>30)jsonResponse(['success'=>false,'error'=>'Слишком много предметов в одном запросе.'],400);
+            $q=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1 AND code IN ('.placeholders(count($courseCodes)).')');$q->execute($courseCodes);$selected=$q->fetchAll();
+            if(count($selected)!==count($courseCodes))jsonResponse(['success'=>false,'error'=>'Один или несколько выбранных предметов не найдены.'],400);
+            $login=mb_strtolower($legacyId);$q=db()->prepare('SELECT id FROM auth_accounts WHERE login_normalized=?');$q->execute([$login]);
+            if($q->fetch())jsonResponse(['success'=>false,'error'=>'Этот ID уже используется как логин.'],409);
+            $q=db()->prepare('SELECT id FROM student_profiles WHERE legacy_id=?');$q->execute([$legacyId]);
+            if($q->fetch())jsonResponse(['success'=>false,'error'=>'Ученик с таким ID уже существует.'],409);
+            $studentId=uuid();$accountId=uuid();$temporaryPassword=bin2hex(random_bytes(16));
+            db()->beginTransaction();
+            try{
+                db()->prepare('INSERT INTO student_profiles(id,legacy_id,display_name,is_active) VALUES(?,?,?,1)')->execute([$studentId,$legacyId,$displayName]);
+                db()->prepare('INSERT INTO auth_accounts(id,login_normalized,password_hash,account_type,student_id,must_change_password,is_active) VALUES(?,?,?,"student",?,1,1)')
+                    ->execute([$accountId,$login,password_hash($temporaryPassword,PASSWORD_DEFAULT),$studentId]);
+                $enrol=db()->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active")');
+                foreach($selected as $course)$enrol->execute([uuid(),$studentId,$course['id']]);
+                audit($actor,'admin.student_created','student',$studentId,['courses'=>array_column($selected,'code')]);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true,'student'=>['id'=>$studentId,'legacyId'=>$legacyId,'displayName'=>$displayName],
+                'temporaryPassword'=>$temporaryPassword,'mustChangePassword'=>true]);
+        }
+
+        if($action==='teacher_admin_enroll_student'){
+            $studentId=trim((string)($input['studentId']??''));$courseCode=strtolower(trim((string)($input['courseCode']??'')));
+            if($studentId===''||$courseCode==='')jsonResponse(['success'=>false,'error'=>'Выберите ученика и предмет.'],400);
+            $q=db()->prepare('SELECT id FROM student_profiles WHERE id=? AND is_active=1');$q->execute([$studentId]);
+            if(!$q->fetch())jsonResponse(['success'=>false,'error'=>'Ученик не найден или отключён.'],404);
+            $q=db()->prepare('SELECT id FROM course_catalog WHERE code=? AND is_active=1');$q->execute([$courseCode]);$courseId=$q->fetchColumn();
+            if(!$courseId)jsonResponse(['success'=>false,'error'=>'Предмет не найден.'],404);
+            db()->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active") ON DUPLICATE KEY UPDATE status="active"')
+                ->execute([uuid(),$studentId,$courseId]);
+            audit($actor,'admin.student_course_assigned','student',$studentId,['course'=>$courseCode]);
+            jsonResponse(['success'=>true]);
+        }
+
+        if($action==='teacher_admin_create_teacher'){
+            $login=trim((string)($input['login']??''));$displayName=trim((string)($input['displayName']??''));$role=strtolower(trim((string)($input['role']??'teacher')));$courseCodes=$input['courseCodes']??[];
+            if(!preg_match('/^[A-Za-z0-9][A-Za-z0-9._@-]{2,189}$/',$login)||$displayName===''||mb_strlen($displayName)>190||!in_array($role,['teacher','admin'],true)||!is_array($courseCodes)){
+                jsonResponse(['success'=>false,'error'=>'Проверьте логин, имя, роль и список предметов.'],400);
+            }
+            if($role==='admin'&&$teacher['account_type']!=='owner')jsonResponse(['success'=>false,'error'=>'Создавать администраторов может только владелец.'],403);
+            $loginNormalized=mb_strtolower($login);$q=db()->prepare('SELECT id FROM auth_accounts WHERE login_normalized=?');$q->execute([$loginNormalized]);
+            if($q->fetch())jsonResponse(['success'=>false,'error'=>'Такой логин уже существует.'],409);
+            if($role==='admin'){
+                $q=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1');$q->execute();$selected=$q->fetchAll();
+            }else{
+                $courseCodes=array_values(array_unique(array_map(fn($v)=>strtolower(trim((string)$v)),$courseCodes)));
+                if(!$courseCodes)jsonResponse(['success'=>false,'error'=>'Назначьте преподавателю хотя бы один предмет.'],400);
+                $q=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1 AND code IN ('.placeholders(count($courseCodes)).')');$q->execute($courseCodes);$selected=$q->fetchAll();
+                if(count($selected)!==count($courseCodes))jsonResponse(['success'=>false,'error'=>'Один или несколько выбранных предметов не найдены.'],400);
+            }
+            $teacherId=uuid();$accountId=uuid();$temporaryPassword=bin2hex(random_bytes(16));
+            db()->beginTransaction();
+            try{
+                db()->prepare('INSERT INTO teacher_profiles(id,display_name,legacy_login,role,is_active) VALUES(?,?,?,?,1)')->execute([$teacherId,$displayName,$login,$role]);
+                db()->prepare('INSERT INTO auth_accounts(id,login_normalized,password_hash,account_type,teacher_id,must_change_password,is_active) VALUES(?,?,?,?,?,1,1)')
+                    ->execute([$accountId,$loginNormalized,password_hash($temporaryPassword,PASSWORD_DEFAULT),$role,$teacherId]);
+                $grant=db()->prepare('INSERT INTO teacher_courses(id,teacher_id,course_id,access_level,is_active) VALUES(?,?,?,"edit",1)');
+                foreach($selected as $course)$grant->execute([uuid(),$teacherId,$course['id']]);
+                audit($actor,'admin.teacher_created','teacher',$teacherId,['role'=>$role,'courses'=>array_column($selected,'code')]);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true,'teacher'=>['id'=>$teacherId,'login'=>$login,'displayName'=>$displayName,'role'=>$role],
+                'temporaryPassword'=>$temporaryPassword,'mustChangePassword'=>true]);
+        }
+
+        jsonResponse(['success'=>false,'error'=>'Неизвестное действие администратора.'],404);
+    }
+
     $courseCode=normalizeCourse((string)($input['course'] ?? $_GET['course'] ?? ''));
     $courses=teacherCourseScope($teacher,$courseCode);
     $courseIds=array_column($courses,'id');
