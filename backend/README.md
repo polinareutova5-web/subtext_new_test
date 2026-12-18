@@ -9,7 +9,9 @@ This folder contains the replacement PHP + MySQL backend and isolated student/te
 - Opaque server-side sessions stored as token hashes.
 - Student-only API responses scoped to the authenticated student's active enrolments.
 - Cabinet payload, notifications, support, slots, group bookings, homework submission and shop purchase actions.
-- Teacher cabinet redesign is deliberately deferred. Student-to-course access and teacher-to-course permissions are stored separately; no teacher/student pairing is guessed from a subject.
+- Teacher workspace for student progress, homework review, support replies, schedules, lessons, materials, shop, achievements and orders.
+- Owner/admin workspace for creating courses, adding students, assigning subjects and provisioning teacher accounts with one-time temporary passwords.
+- Student enrolment and teacher course permissions remain separate; no teacher/student pairing is guessed from a subject.
 
 ## Requirements
 
@@ -65,8 +67,8 @@ The authenticated student ID is always resolved from the session. A browser-supp
 
 - No database has been provisioned or populated.
 - No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
-- The current student HTML/JS still points at the existing adapter and must not be switched to this backend until the teacher-workflow compatibility bridge and student parity tests are complete.
-- Teacher workspace now supports course-scoped student, homework, support, schedule and content views plus homework review and support replies. Additional structured editing endpoints are still being added; arbitrary spreadsheet/SQL editing is intentionally not carried forward.
+- The isolated `backend/public/student/` pages use the PHP API. Repository-root pages remain separate until the REG.RU staging deployment is verified.
+- Teacher and admin workspaces are implemented in the isolated staging pages. Regular teachers see only assigned courses; administrators see all active courses. Only the owner can create another administrator. Arbitrary spreadsheet/SQL editing is intentionally not carried forward.
 - Homework file storage requires a private writable path. DOCX/PPTX archive structures are validated without requiring the optional PHP ZIP extension. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
 - Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
 
@@ -118,7 +120,8 @@ The **Управление** tab is visible only to owner/admin accounts. It all
 Temporary passwords are returned once to the authenticated admin page and are not stored in plaintext or written to the audit log. Each new account must change its password at first sign-in. A regular teacher cannot call these endpoints even by crafting API requests.
 
 A regular teacher account can be created from the **Управление** tab after the owner signs in. No existing plaintext passwords from the old access sheet are reused.
-\n## Automated verification
+
+## Automated verification
 
 The GitHub Actions workflow is pinned to PHP 8.2.36 and MySQL 8.0.25. It applies the full schema to a disposable database, exercises the mysqli adapter, runs the workbook-exporter tests, imports a synthetic workbook fixture, provisions a temporary student password, and exercises the student API through a local PHP server. The API smoke test covers first-login password change, session/CSRF enforcement, server-derived student identity, profile/progress, lesson/material/shop/achievement data, individual and group bookings, duplicate-booking rejection, purchase balance updates, homework submission, support history, notification read state and logout. It does not use real student records.
 
@@ -140,27 +143,18 @@ The command revokes all existing sessions, stores only a password hash, requires
 Не переносите пароли из старого листа `Доступ`. Для каждого преподавателя создаётся новый хешированный пароль. Старый Apps Script больше не требуется новому учительскому кабинету; исходный файл `222.js` пока сохраняется в репозитории только как документация/источник правил до окончания аудита.
 
 
-## Teacher account setup
+## Initial owner and administration
 
-After importing student profiles and course catalog, create a teacher account with a new temporary password:
+After the schema is applied and the PHP configuration can connect to the database, create the first owner account from the project root:
 
-`php backend/bin/provision_teacher_account.php <login> "<Display name>" english,french teacher /private/teacher-credentials.csv`
+`php backend/bin/provision_teacher_account.php owner-login "Имя владельца" "*" owner /absolute/private/path/owner-credentials.csv`
 
-For an owner account with all active courses:
+Use an absolute path in a private writable directory outside `backend/public/`. The command creates a one-time credential file with restrictive permissions. Sign in at `/student/teacher-login.html` and choose a permanent password.
 
-`php backend/bin/provision_teacher_account.php <login> "<Owner name>" "*" owner /private/owner-credentials.csv`
+The **Управление** tab is visible only to owner/admin accounts. It allows an administrator to create course codes, create students and assign one or more subjects, assign another subject to an existing student, and create teacher accounts. Only the owner can create administrator accounts. Temporary passwords are displayed once in the authenticated admin page; only password hashes are stored in MySQL. Every new account must change its password at first sign-in.
 
-The output directory must already exist outside the public web root. The CSV is created with restrictive permissions (0600). Do not reuse plaintext passwords from the old Google Sheets access sheet.
+Regular teachers can only see and work with their assigned courses. Administrators can see all active courses. No teacher/student pairing is guessed from a course name. Do not reuse plaintext passwords from the old access sheet.
 
+## Winter Wish Contest
 
-## Winter Wish Contest history
-
-The public contest form and live map use `/api/contest.php`. To migrate historical entries, export the old contest sheet to CSV with columns `signature,wish,lesson,treeType,date,x,y`. Run a dry run first:
-
-`php backend/bin/import_winter_contest_csv.php /private/winter-wishes.csv`
-
-Review the counts, then import:
-
-`php backend/bin/import_winter_contest_csv.php /private/winter-wishes.csv --apply`
-
-The importer assumes the old public form's required consent checkbox was accepted for every exported row. It skips malformed rows and duplicate signatures. Keep the CSV outside the public directory and remove it after migration.
+The new contest form and live map use `/api/contest.php`. Historical contest entries are intentionally not migrated; new submissions will be stored in the new database.
