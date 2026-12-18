@@ -20,12 +20,13 @@ if($courseArg!=='*'){
 if($courseArg==='*'&&!in_array($role,['admin','owner'],true)){fwrite(STDERR,"Only admin/owner may use * courses.\n");exit(2);}
 if(file_exists($output)){fwrite(STDERR,"Output file already exists; choose a new private path.\n");exit(2);}
 $courseRows=[];
-if($courseArg==='*'){$courseRows=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1')->fetchAll();}
+if($courseArg==='*'){$q=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1');$q->execute();$courseRows=$q->fetchAll();}
 else{
     $q=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1');$q->execute();$available=$q->fetchAll();
     $byCode=[];foreach($available as $c)$byCode[$c['code']]=$c;
     foreach($courses as $code){if(!isset($byCode[$code])){fwrite(STDERR,"Unknown course: {$code}\n");exit(2);}$courseRows[]=$byCode[$code];}
 }
+$dir=dirname($output);if(!is_dir($dir)||!is_writable($dir)){fwrite(STDERR,"Output directory must exist and be writable before creating the account.\\n");exit(1);}
 $password=bin2hex(random_bytes(12));$teacherId=uuid();$accountId=uuid();
 db()->beginTransaction();
 try{
