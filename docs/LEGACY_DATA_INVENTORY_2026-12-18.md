@@ -7,7 +7,7 @@ This inventory was prepared from the supplied main workbook and English course w
 - Subtext_new (6).xlsx
 - Subtext_english (2).xlsx
 
-The three available copies of the main workbook were byte-identical. One copy was used for inspection.
+The three available copies of the main workbook were byte-identical. One copy was used for inspection. The allowlisted migration export contains 752 source rows; the six rows from Доступ are excluded entirely.
 
 ## Main workbook
 
