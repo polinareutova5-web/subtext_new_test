@@ -18,6 +18,18 @@ on:
 jobs:
   php-lint:
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP
@@ -32,6 +44,12 @@ jobs:
         run: |
           python -m pip install openpyxl
           python -m unittest discover -s scripts -p "test_export_legacy_workbooks_jsonl.py"
+      - name: Apply MySQL schema to disposable CI database
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y mysql-client
+          mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE subtext_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          mysql -h127.0.0.1 -uroot -proot subtext_ci < database/mysql/001_schema.sql
       - name: Check required migration tables
         run: |
           for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging; do
