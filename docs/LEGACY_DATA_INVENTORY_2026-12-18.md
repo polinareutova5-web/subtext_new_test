@@ -47,7 +47,7 @@ Data checks:
 - All 21 current homework rows reference student IDs in the current roster.
 - The 43 individual slots include 30 marked booked and 13 marked free. Five booked rows have no student ID; those bookings must retain their original status/contact metadata without inventing a student.
 - The single group row has capacity 2 and two recorded bookings.
-- The historical Google Form archive contains 101 rows and 21 distinct raw student IDs. Sixteen of those IDs do not match the current roster. The importer therefore preserves every archive row in a separate legacy archive table and only creates a live student homework record when a reliable current student match exists.
+- The historical Google Form archive contains 101 rows and 21 distinct raw student IDs. Seventy-two rows (covering 16 distinct IDs) do not match the current roster; 29 rows have IDs that do match. The importer therefore preserves all 101 archive rows in a separate legacy archive table and only creates a live student homework record when a reliable current student match exists, after content/time-window deduplication.
 - 26 student-award references are present across the achievement rows.
 
 ## Import decisions
