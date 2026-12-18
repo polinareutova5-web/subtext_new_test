@@ -134,3 +134,12 @@ The teacher cabinet still reads support messages and homework from Google Sheets
 ## Deployment status
 
 The repository contains the new implementation, but the public Supabase project URL/key are still placeholders in `supabase-client-config.js`. Migrations 001–008 have not been applied to a live project, Edge Functions have not been deployed, and the new frontend has not been runtime-tested against real imported records. No live hosting was switched by these commits.
+
+
+## Superseded by the REG.RU PHP + MySQL plan
+
+This document records an earlier Supabase migration investigation. It is retained as historical evidence only. The selected target is PHP + MySQL on REG.RU; do not apply Supabase migrations or deploy the Supabase Edge Functions as the new production backend.
+
+A later trace of 222.js corrected the data model: course workbooks are shared by subject, student access is represented by the subject list, and the legacy Apps Script does not resolve a teacher for each student/course. The MySQL target therefore uses student_courses and course-scoped content. Teacher course permissions are separate. No teacher/student pair should be inferred from subject names.
+
+The earlier paragraph titled “Student frontend Supabase cutover preparation” describes an abandoned Supabase approach and is not the current rollout plan. The current student HTML/JS must remain unchanged until the PHP staging API and teacher-workflow compatibility bridge pass acceptance tests.
