@@ -182,9 +182,10 @@ Deno.serve(async (req) => {
       const { error } = await admin.from("support_messages").insert(inserts);
       if(error) throw error;
       const resendKey = Deno.env.get("RESEND_API_KEY");
-      if(resendKey) {
+      const supportFrom = Deno.env.get("SUPPORT_EMAIL_FROM");
+      if(resendKey && supportFrom) {
         const teacherNames = [...new Set(activeEnrollments.map((e:any)=>e.teacher_profiles?.display_name).filter(Boolean))].join(", ");
-        const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${resendKey}`,"Content-Type":"application/json"},body:JSON.stringify({from:Deno.env.get("SUPPORT_EMAIL_FROM")||"Subtext <onboarding@resend.dev>",to:["subtextschool@gmail.com"],subject:`Новое обращение Subtext · ученик ${student.legacy_id}`,text:`Ученик: ${student.display_name} (ID ${student.legacy_id})\nПреподаватели: ${teacherNames}\nДата: ${new Date().toLocaleString("ru-RU")}\n\n${message}`})});
+        const mail = await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${resendKey}`,"Content-Type":"application/json"},body:JSON.stringify({from:supportFrom,to:["subtextschool@gmail.com"],subject:`Новое обращение Subtext · ученик ${student.legacy_id}`,text:`Ученик: ${student.display_name} (ID ${student.legacy_id})\nПреподаватели: ${teacherNames}\nДата: ${new Date().toLocaleString("ru-RU")}\n\n${message}`})});
         if(!mail.ok) console.error("Support notification email failed",await mail.text());
       }
       return reply(req,{success:true});
