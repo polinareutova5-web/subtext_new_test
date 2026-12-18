@@ -35,19 +35,26 @@ function courseCode(mixed $value): string {
     return $aliases[$v] ?? $v;
 }
 function dateTimeValue(mixed $date, mixed $time=null): ?string {
-    $d=trim((string)$date); $t=trim((string)$time);
-    if($d==='')return null;
-    $candidate=$d.($t!==''?' '.$t:'');
-    try { return (new DateTimeImmutable($candidate,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'); }
-    catch(Throwable $e) {
-        if(preg_match('/^(\\d{1,2})[.\\/](\\d{1,2})[.\\/](\\d{2,4})$/',$d,$m)){
-            $year=(int)$m[3];if($year<100)$year+=2000;
-            $timePart=$t!==''?$t:'00:00:00';
-            try{return (new DateTimeImmutable(sprintf('%04d-%02d-%02d %s',$year,(int)$m[2],(int)$m[1],$timePart),new DateTimeZone('UTC')))->format('Y-m-d H:i:s');}catch(Throwable $ignored){}
-        }
-        return null;
+    $dateText=trim((string)$date);$timeText=trim((string)$time);
+    if($dateText==='')return null;
+    try{$dateObject=new DateTimeImmutable($dateText,new DateTimeZone('UTC'));}
+    catch(Throwable $e){
+        if(!preg_match('/^(\\d{1,2})[.\\/](\\d{1,2})[.\\/](\\d{2,4})$/',$dateText,$m))return null;
+        $year=(int)$m[3];if($year<100)$year+=2000;
+        try{$dateObject=new DateTimeImmutable(sprintf('%04d-%02d-%02d',$year,(int)$m[2],(int)$m[1]),new DateTimeZone('UTC'));}
+        catch(Throwable $ignored){return null;}
     }
+    if($timeText!==''){
+        try{$timeObject=new DateTimeImmutable($timeText,new DateTimeZone('UTC'));$timePart=$timeObject->format('H:i:s');}
+        catch(Throwable $e){
+            if(!preg_match('/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/',$timeText,$m))return null;
+            $timePart=sprintf('%02d:%02d:%02d',(int)$m[1],(int)$m[2],(int)($m[3]??0));
+        }
+        return $dateObject->format('Y-m-d').' '.$timePart;
+    }
+    return $dateObject->format('Y-m-d H:i:s');
 }
+
 function courseId(PDO $pdo,string $code): string {
     $q=$pdo->prepare('SELECT id FROM course_catalog WHERE code=? AND is_active=1');$q->execute([courseCode($code)]);$id=$q->fetchColumn();
     if(!$id)throw new RuntimeException('Unknown course code: '.$code);
