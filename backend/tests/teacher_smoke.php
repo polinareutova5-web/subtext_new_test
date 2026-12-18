@@ -37,6 +37,11 @@ $students=teacherRequest(['action'=>'teacher_get_students','course'=>'english'],
 teacherAssert($students['status']===200&&count($students['data']['students']??[])>=1,'Teacher student list failed.');
 $forbidden=teacherRequest(['action'=>'teacher_get_students','course'=>'biology'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($forbidden['status']===403,'Teacher must not access an unassigned course.');
+$homeworkList=teacherRequest(['action'=>'teacher_get_homework','course'=>'english'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($homeworkList['status']===200&&count($homeworkList['data']['homework']??[])>=1,'Teacher homework queue failed.');
+$homeworkId=(string)($homeworkList['data']['homework'][0]['id']??'');
+$review=teacherRequest(['action'=>'teacher_review_homework','course'=>'english','homeworkId'=>$homeworkId,'status'=>'Проверено','feedback'=>'Synthetic teacher feedback'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($review['status']===200,'Teacher homework review failed.');
 $support=teacherRequest(['action'=>'teacher_get_support'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($support['status']===200&&count($support['data']['messages']??[])===1,'Teacher support queue failed.');
 $reply=teacherRequest(['action'=>'teacher_reply_support','messageId'=>$messageId,'answer'=>'Synthetic reply'],$cookies,$cookies['subtext_csrf']);
