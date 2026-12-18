@@ -202,6 +202,25 @@ CREATE TABLE IF NOT EXISTS homework_submissions (
   CONSTRAINT fk_hw_course FOREIGN KEY (course_id) REFERENCES course_catalog(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Historical Google Form submissions may contain retired/invalid student IDs.
+-- Keep every source row without inventing a student profile; matched rows may also enter homework_submissions.
+CREATE TABLE IF NOT EXISTS legacy_homework_archive (
+  id CHAR(36) PRIMARY KEY,
+  legacy_id VARCHAR(120) NOT NULL UNIQUE,
+  raw_student_id VARCHAR(120) NULL,
+  student_name VARCHAR(190) NULL,
+  matched_student_id CHAR(36) NULL,
+  course_id CHAR(36) NOT NULL,
+  lesson_number VARCHAR(80) NULL,
+  comment TEXT NULL,
+  file_url TEXT NULL,
+  submitted_at DATETIME(6) NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  KEY idx_legacy_homework_student (matched_student_id, submitted_at),
+  CONSTRAINT fk_legacy_hw_student FOREIGN KEY (matched_student_id) REFERENCES student_profiles(id) ON DELETE SET NULL,
+  CONSTRAINT fk_legacy_hw_course FOREIGN KEY (course_id) REFERENCES course_catalog(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS shop_items (
   id CHAR(36) PRIMARY KEY,
   course_id CHAR(36) NOT NULL,
