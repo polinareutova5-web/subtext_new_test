@@ -261,7 +261,7 @@ function teacherApi(string $action,array $input): never {
             audit((string)$teacher['account_id'],'teacher.shop_item_archived','shop_item',$id);jsonResponse(['success'=>true]);
         }
         $title=trim((string)($input['title']??''));$description=trim((string)($input['description']??''));$price=filter_var($input['price']??null,FILTER_VALIDATE_INT);$image=trim((string)($input['imageUrl']??''));$active=isset($input['isActive'])?(int)(bool)$input['isActive']:1;
-        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&!filter_var($image,FILTER_VALIDATE_URL)))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и ссылку на изображение.'],400);
+        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['https','http'],true))))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и ссылку на изображение.'],400);
         if($id!=='')db()->prepare('UPDATE shop_items SET title=?,description=?,price=?,image_url=?,is_active=? WHERE id=? AND course_id=?')->execute([$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active,$id,$courseId]);
         else{$id=uuid();db()->prepare('INSERT INTO shop_items(id,course_id,title,description,price,image_url,is_active) VALUES(?,?,?,?,?,?,?)')->execute([$id,$courseId,$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active]);}
         audit((string)$teacher['account_id'],'teacher.shop_item_saved','shop_item',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
@@ -346,6 +346,11 @@ function teacherApi(string $action,array $input): never {
         if(!$dt)jsonResponse(['success'=>false,'error'=>'Некорректные дата или время.'],400);
         $utc=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
         if($id!==''){
+            $q=db()->prepare('SELECT COUNT(*) FROM group_bookings WHERE group_slot_id=?');$q->execute([$id]);
+            $booked=(int)$q->fetchColumn();
+            $q=db()->prepare('SELECT legacy_booked_count FROM group_slots WHERE id=? AND course_id=?');$q->execute([$id,$courseId]);
+            $legacy=$q->fetchColumn();$booked=max($booked,$legacy===false?0:(int)$legacy);
+            if($booked>$capacity)jsonResponse(['success'=>false,'error'=>'Вместимость не может быть меньше числа уже записанных учеников.'],409);
             db()->prepare('UPDATE group_slots SET starts_at=?,legacy_date_text=?,legacy_time_text=?,title=?,capacity=?,status="open" WHERE id=? AND course_id=?')
                 ->execute([$utc,$date,$time,$title,$capacity,$id,$courseId]);
         }else{
