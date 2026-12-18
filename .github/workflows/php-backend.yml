@@ -57,6 +57,18 @@ jobs:
           open('/tmp/subtext-student-login.js', 'w', encoding='utf-8').write('\n'.join(inline))
           PY
           node --check /tmp/subtext-student-login.js
+          python - <<'PY'
+          import re
+          for name in ['teacher-login.html', 'teacher.html', 'contest.html']:
+              path = 'backend/public/student/' + name
+              html = open(path, encoding='utf-8').read()
+              blocks = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
+              for index, block in enumerate(blocks):
+                  if block.strip():
+                      out = f'/tmp/subtext-{name}-{index}.js'
+                      open(out, 'w', encoding='utf-8').write(block)
+          PY
+          for file in /tmp/subtext-teacher-login.html-*.js /tmp/subtext-teacher.html-*.js /tmp/subtext-contest.html-*.js; do node --check "$file"; done
       - name: Test private workbook exporter
         run: |
           python -m pip install openpyxl
