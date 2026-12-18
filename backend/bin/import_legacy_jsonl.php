@@ -188,20 +188,22 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
     }
     if($sheet==='Слоты'){
         $legacy=trim((string)val($p,['id'],0,'slot:'.$row));if($legacy==='')$legacy='slot:'.$row;
-        $starts=dateTimeValue(val($p,['date','Дата'],1,''),val($p,['time','Время'],2,''));if(!$starts)return;
+        $dateText=(string)val($p,['date','Дата'],1,'');$timeText=(string)val($p,['time','Время'],2,'');
+        $starts=dateTimeValue($dateText,$timeText);if(!$starts)return;
         $status=strtolower(trim((string)val($p,['status','Статус'],3,'free')));$status=$status==='free'?'available':(in_array($status,['booked','cancelled','completed'],true)?$status:'available');
         $bookedBy=studentId($pdo,trim((string)val($p,['userId','user_id'],4,'')));
-        $contact=(string)val($p,['contact','контакт'],6,'');$bookedAt=dateTimeValue(val($p,['bookingDate','booking_date'],7,'')) ;
-        $pdo->prepare('INSERT INTO individual_slots(id,course_id,legacy_id,starts_at,status,booked_by_student_id,booked_at,contact) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),status=VALUES(status),booked_by_student_id=VALUES(booked_by_student_id),booked_at=VALUES(booked_at),contact=VALUES(contact)')
-            ->execute([uuid(),$cid,$legacy,$starts,$status,$bookedBy,$bookedAt,$contact]);return;
+        $contact=(string)val($p,['contact','контакт'],6,'');$bookedAt=dateTimeValue(val($p,['bookingDate','booking_date'],7,''));
+        $pdo->prepare('INSERT INTO individual_slots(id,course_id,legacy_id,starts_at,legacy_date_text,legacy_time_text,status,booked_by_student_id,booked_at,contact) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),legacy_date_text=VALUES(legacy_date_text),legacy_time_text=VALUES(legacy_time_text),status=VALUES(status),booked_by_student_id=VALUES(booked_by_student_id),booked_at=VALUES(booked_at),contact=VALUES(contact)')
+            ->execute([uuid(),$cid,$legacy,$starts,$dateText,$timeText,$status,$bookedBy,$bookedAt,$contact]);return;
     }
     if($sheet==='Группы'){
         $legacy=trim((string)val($p,['id'],0,'group:'.$row));if($legacy==='')$legacy='group:'.$row;
-        $starts=dateTimeValue(val($p,['date','Дата'],1,''),val($p,['time','Время'],2,''));if(!$starts)return;
+        $dateText=(string)val($p,['date','Дата'],1,'');$timeText=(string)val($p,['time','Время'],2,'');
+        $starts=dateTimeValue($dateText,$timeText);if(!$starts)return;
         $title=(string)val($p,['title','название'],3,'Групповое занятие');$capacity=max(1,(int)val($p,['capacity'],4,1));$legacyCount=max(0,(int)val($p,['bookedCount','booked_count'],5,0));
         $ids=listValues(val($p,['userIds','user_ids'],6,''));$legacyCount=max($legacyCount,count($ids));$status=$legacyCount>=$capacity?'full':'open';
-        $pdo->prepare('INSERT INTO group_slots(id,course_id,legacy_id,starts_at,title,capacity,legacy_booked_count,status) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),title=VALUES(title),capacity=VALUES(capacity),legacy_booked_count=VALUES(legacy_booked_count),status=VALUES(status)')
-            ->execute([uuid(),$cid,$legacy,$starts,$title,$capacity,$legacyCount,$status]);
+        $pdo->prepare('INSERT INTO group_slots(id,course_id,legacy_id,starts_at,legacy_date_text,legacy_time_text,title,capacity,legacy_booked_count,status) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),legacy_date_text=VALUES(legacy_date_text),legacy_time_text=VALUES(legacy_time_text),title=VALUES(title),capacity=VALUES(capacity),legacy_booked_count=VALUES(legacy_booked_count),status=VALUES(status)')
+            ->execute([uuid(),$cid,$legacy,$starts,$dateText,$timeText,$title,$capacity,$legacyCount,$status]);
         $q=$pdo->prepare('SELECT id FROM group_slots WHERE course_id=? AND legacy_id=?');$q->execute([$cid,$legacy]);$gid=(string)$q->fetchColumn();
         foreach($ids as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$gid,$sid]);}
         return;
