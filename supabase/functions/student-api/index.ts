@@ -53,6 +53,9 @@ Deno.serve(async (req) => {
   const { data: student, error: profileError } = await admin.from("student_profiles")
     .select("*").eq("auth_user_id", authData.user.id).eq("is_active", true).maybeSingle();
   if (profileError || !student) return reply(req, fail("Student profile not found", 403), 403);
+  if (student.must_change_password === true) {
+    return reply(req, fail("Please change your temporary password before using the student cabinet", 403), 403);
+  }
 
   let input: Record<string, unknown> = {};
   if (req.method === "POST") {
