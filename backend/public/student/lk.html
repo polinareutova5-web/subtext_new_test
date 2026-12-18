@@ -1007,6 +1007,11 @@
     }
 
     .homework-panel { text-align: left; }
+    .homework-history { margin-top: 26px; text-align:left; }
+    .homework-history-item { padding:16px; margin:12px 0; border:1px solid var(--border, #dbe8f5); border-radius:14px; background:rgba(255,255,255,.55); }
+    .homework-history-head { display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap; }
+    .homework-history-status { color:var(--accent); font-weight:700; }
+    .homework-feedback { margin:10px 0; padding:12px; border-left:3px solid var(--accent); background:rgba(40,120,210,.07); border-radius:8px; }
     .homework-label {
       display: block; margin: 1.12rem 0 .5rem; color: #1764a5;
       font-size: 1.08rem; font-weight: 750; letter-spacing: .01em;
@@ -1718,6 +1723,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
             <button id="homework-submit-btn" class="homework-submit-btn" type="submit">Отправить домашнее задание</button>
             <p id="homework-upload-status" class="homework-upload-status" role="status" aria-live="polite"></p>
           </form>
+          <div class="homework-history"><h3>История домашних заданий</h3><div id="homework-history-list"><p class="muted">История появится после входа.</p></div></div>
         </div>
       </section>
 
