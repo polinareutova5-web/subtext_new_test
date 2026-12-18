@@ -122,6 +122,8 @@ jobs:
           php backend/tests/provision_smoke.php /tmp/subtext-ci-passwords.csv
           php backend/bin/reset_student_password.php student-1 /tmp/subtext-ci-reset.csv
           php backend/tests/reset_smoke.php /tmp/subtext-ci-reset.csv
+          php backend/bin/provision_teacher_account.php ci-owner "CI Owner" "*" owner /tmp/subtext-ci-owner.csv
+          php backend/tests/teacher_provision_smoke.php /tmp/subtext-ci-owner.csv
           APP_ENV=staging APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php -S 127.0.0.1:8080 -t backend/public >/tmp/subtext-php-server.log 2>&1 &
           SERVER_PID=$!
           for attempt in $(seq 1 20); do
@@ -132,7 +134,7 @@ jobs:
           php backend/tests/teacher_smoke.php
           php backend/tests/contest_smoke.php
           kill "$SERVER_PID"
-          rm -f /tmp/subtext-ci-passwords.csv /tmp/subtext-ci-reset.csv
+          rm -f /tmp/subtext-ci-passwords.csv /tmp/subtext-ci-reset.csv /tmp/subtext-ci-owner.csv
       - name: Build REG.RU staging package
         run: |
           mkdir -p /tmp/subtext-reg-ru/database/mysql /tmp/subtext-reg-ru/docs /tmp/subtext-reg-ru/scripts
