@@ -232,7 +232,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
             $q=$pdo->prepare('SELECT * FROM individual_slots WHERE id=? FOR UPDATE');$q->execute([$slotId]);$slot=$q->fetch();
             if(!$slot || $slot['status']!=='available' || !in_array($slot['course_id'],$courseIds,true))throw new DomainException('Слот уже недоступен.');
             $pdo->prepare('UPDATE individual_slots SET status="booked",booked_by_student_id=?,booked_at=UTC_TIMESTAMP(6) WHERE id=? AND status="available"')->execute([$studentId,$slotId]);
-            $pdo->prepare('INSERT IGNORE INTO schedule_entries(id,student_id,course_id,starts_at,title,source,source_id) VALUES(?,?,?,?,"Индивидуальное занятие","individual_slot",?)')->execute([uuid(),$studentId,$slot['course_id'],$slot['starts_at'],$slot['legacy_date_text'],$slot['legacy_time_text'],$slotId]);
+            $pdo->prepare('INSERT IGNORE INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,source_id) VALUES(?,?,?,?,?,?,"Индивидуальное занятие","individual_slot",?)')->execute([uuid(),$studentId,$slot['course_id'],$slot['starts_at'],$slot['legacy_date_text'],$slot['legacy_time_text'],$slotId]);
             $pdo->commit();jsonResponse(['success'=>true]);
         }catch(DomainException $e){$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],409);}catch(Throwable $e){$pdo->rollBack();throw $e;}
     }
@@ -250,7 +250,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
             $q=$pdo->prepare('SELECT GREATEST(COUNT(*), COALESCE((SELECT legacy_booked_count FROM group_slots WHERE id=?),0)) FROM group_bookings WHERE group_slot_id=?');$q->execute([$slotId,$slotId]);
             if((int)$q->fetchColumn()>=(int)$slot['capacity'])throw new DomainException('Мест больше нет. Обновите список групповых занятий.');
             $pdo->prepare('INSERT INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$slotId,$studentId]);
-            $pdo->prepare('INSERT IGNORE INTO schedule_entries(id,student_id,course_id,starts_at,title,source,source_id) VALUES(?,?,?,?,?,"group_slot",?)')->execute([uuid(),$studentId,$slot['course_id'],$slot['starts_at'],$slot['legacy_date_text'],$slot['legacy_time_text'],$slot['title'],$slotId]);
+            $pdo->prepare('INSERT IGNORE INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,source_id) VALUES(?,?,?,?,?,?,?,"group_slot",?)')->execute([uuid(),$studentId,$slot['course_id'],$slot['starts_at'],$slot['legacy_date_text'],$slot['legacy_time_text'],$slot['title'],$slotId]);
             $pdo->commit();jsonResponse(['success'=>true]);
         }catch(DomainException $e){$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],409);}catch(Throwable $e){$pdo->rollBack();if((int)$e->getCode()===1062 || $e->getCode()==='23000')jsonResponse(['success'=>false,'error'=>'Вы уже записаны на это занятие.'],409);throw $e;}
     }
