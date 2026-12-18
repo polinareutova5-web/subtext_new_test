@@ -258,7 +258,7 @@ A closer trace of 222.js confirms that the live legacy model is **course-based**
 
 Therefore, the MySQL target schema uses student_courses (student ↔ course) and course-scoped content tables. teacher_courses separately records which teacher may access which course in the later teacher phase. No teacher/student relationship is guessed from subject names. This supersedes the earlier draft references to teacher-owned enrollments for student-facing content.
 
-The import must materialize notification recipient rows for each targeted student; global notifications receive one recipient row per active student at import time. Group booking capacity is enforced transactionally. Support messages are stored once, matching the legacy behavior.
+The import must materialize notification recipient rows for each targeted student; global notifications receive one recipient row per active student at import time. Group booking capacity is enforced transactionally. Support messages are stored once, matching the legacy behavior. The entire Доступ sheet is excluded from the student import; teacher profiles and course permissions will be provisioned in the separate teacher-security phase from an approved source, without reusing legacy plaintext passwords.
 
 ## 14. Teacher workflow continuity gate
 
