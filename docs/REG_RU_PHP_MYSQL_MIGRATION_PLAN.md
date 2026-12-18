@@ -199,3 +199,46 @@ The Apps Script source `222.js` exposes several migration-critical behaviors tha
 - Teacher grid editing permits row/column insertion/deletion and arbitrary cell updates. The PHP API must whitelist editable tables/columns and validate row/column targets; never translate arbitrary browser-provided table or column names directly into SQL identifiers.
 
 These are findings from static source inspection, not a live exploit test. They are treated as design constraints for the replacement API.
+
+
+## 10. Owner-approved delivery scope (2026-12-18)
+
+The owner has confirmed the following priorities. These supersede the earlier broad sequencing wherever it conflicts:
+
+1. **Student cabinet first.** Preserve the current student-facing visual design, page structure, navigation, and interaction behavior as closely as possible. Treat the existing `index.html`, `lk.html`, and `subtext.js` as the visual/behavioral reference. Do not redesign the student UI as part of the backend migration.
+2. **Teacher cabinet later.** Do not rebuild the teacher UI or migrate its spreadsheet editing workflow in this phase. Keep the existing teacher-facing workflow operating while its security is hardened in a compatible way where feasible. Teacher-cabinet redesign/migration is a separate later phase.
+3. **One shared MySQL database.** Student-facing records and teacher-owned source data live in the same normalized database, but the student API exposes only the authenticated student's own records and content for active enrolments.
+4. **Passwords for all students.** Every student receives an individual account. Provision a one-time temporary password securely; force a password change on first sign-in. Never store or commit plaintext temporary passwords. Store only PHP `password_hash()` output. Provide a secure reset/invitation procedure rather than sending permanent passwords in messages.
+5. **Teacher security.** Strengthen teacher authentication (password hashing, server-side sessions, rate limiting, secure cookies, role/subject authorization and audit trail) without forcing a teacher-interface rebuild in the student phase. Never migrate plaintext teacher passwords from the legacy access sheet.
+6. **No production cutover before parity.** The current website, Apps Script deployment, and existing data remain untouched during implementation. The new student cabinet runs in a separate staging location until the visual and functional acceptance checklist passes.
+
+## 11. Student-cabinet acceptance baseline
+
+The student API must preserve the response contract expected by the current frontend and support:
+
+- Login by existing student ID plus individual password; first-login password change.
+- Profile, avatar, lesson balance, coins, active subjects, progress, level and rank.
+- Course switching without changing the visual design.
+- Assigned lessons, homework links and materials.
+- Schedule/calendar and next-lesson summary.
+- Individual slot list and race-safe booking.
+- Group slot list and capacity-safe booking.
+- Homework text and file submission, with private file storage and the current 10 MiB size limit unless the hosting environment requires a safer lower cap.
+- Homework submission history/status where the current UI supports it.
+- Notifications, per-student read state and existing sound behavior.
+- Support message history and sending.
+- Shop catalogue, atomic purchase/coin deduction and order creation.
+- Achievements.
+
+Any change to visible wording, colors, layout, navigation, or interaction requires a concrete compatibility reason; otherwise preserve the current behavior.
+
+## 12. Authentication decisions
+
+- Student passwords are never derived from legacy IDs and are never stored in plaintext.
+- Temporary credentials are generated with a cryptographically secure random generator and shown only through a controlled provisioning process; they are not written to Git or import logs.
+- Require a strong first-login password (minimum 10 characters; longer passphrases accepted).
+- Store passwords using PHP `password_hash()` with `PASSWORD_DEFAULT`; verify using `password_verify()` and rehash when needed.
+- Use opaque random session tokens; store only SHA-256 token hashes in MySQL. Browser uses secure, HttpOnly, SameSite cookies rather than localStorage/sessionStorage bearer tokens.
+- Rotate session IDs on login/password change; expire and revoke sessions on logout, password change, and administrative reset.
+- Rate-limit login by normalized account identifier and source address, use generic authentication errors, and record security events without recording passwords or raw session tokens.
+- Teacher accounts receive the same or stronger controls in their later migration. Existing teacher UI is not redesigned now.
