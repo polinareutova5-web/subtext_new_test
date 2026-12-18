@@ -464,7 +464,102 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
   </div>
 </div>
 
-<script src="supabase-client-config.js"></script>
+<script>
+const STUDENT_AUTH_URL = "api/index.php";
+let isOn = false;
+const root = document.documentElement;
+const body = document.body;
+
+function readCsrfToken() {
+  const match = document.cookie.match(/(?:^|; )subtext_csrf=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+function addSeptemberLeaves() {
+  const today = new Date();
+  const isFirstOfSeptember = today.getMonth() === 8 && today.getDate() === 1;
+  if (!isFirstOfSeptember) return;
+  const leaves = document.createElement("div");
+  leaves.className = "autumn-leaves";
+  leaves.setAttribute("aria-hidden", "true");
+  const colors = ["#d66a20", "#e99b2e", "#c84f25", "#f0b44b"];
+  for (let index = 0; index < 11; index += 1) {
+    const leaf = document.createElement("span");
+    leaf.className = "autumn-leaf";
+    leaf.textContent = "🍁";
+    leaf.style.setProperty("--start-x", `${4 + ((index * 37) % 92)}%`);
+    leaf.style.setProperty("--drift", `${-52 + ((index * 29) % 104)}px`);
+    leaf.style.setProperty("--leaf-size", `${18 + ((index * 7) % 14)}px`);
+    leaf.style.setProperty("--leaf-color", colors[index % colors.length]);
+    leaf.style.setProperty("--fall-duration", `${12 + ((index * 3) % 7)}s`);
+    leaf.style.setProperty("--fall-delay", `-${((index * 17) % 19)}s`);
+    leaves.appendChild(leaf);
+  }
+  document.body.appendChild(leaves);
+}
+addSeptemberLeaves();
+
+function toggleLamp() {
+  isOn = !isOn;
+  body.setAttribute("data-on", isOn);
+  root.style.setProperty("--lamp-on", isOn ? 1 : 0);
+}
+
+async function enterById() {
+  const id = document.getElementById("idInput").value.trim();
+  const password = document.getElementById("passwordInput").value;
+  const errorEl = document.getElementById("errorMsg");
+  errorEl.textContent = "";
+  if (!id || !password) { errorEl.textContent = "Введите ID и пароль"; return; }
+  const button = document.querySelector(".form-wrap button");
+  if (button) button.disabled = true;
+  try {
+    const res = await fetch(STUDENT_AUTH_URL, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "login", id, password })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Неверный ID или пароль");
+    if (data.must_change_password) {
+      document.getElementById("passwordChangePanel").style.display = "flex";
+      document.getElementById("passwordInput").disabled = true;
+      document.getElementById("idInput").disabled = true;
+      document.querySelector(".form-wrap button").style.display = "none";
+      errorEl.textContent = "Для безопасности сначала установите новый пароль.";
+      return;
+    }
+    window.location.href = "lk.html";
+  } catch (error) {
+    errorEl.textContent = error.message || "Не удалось войти. Попробуйте ещё раз.";
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function changeTemporaryPassword() {
+  const password = document.getElementById("newPassword").value;
+  const confirm = document.getElementById("confirmPassword").value;
+  const errorEl = document.getElementById("errorMsg");
+  errorEl.textContent = "";
+  if (password.length < 10) { errorEl.textContent = "Пароль должен содержать не менее 10 символов."; return; }
+  if (password !== confirm) { errorEl.textContent = "Пароли не совпадают."; return; }
+  try {
+    const res = await fetch(STUDENT_AUTH_URL, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-CSRF-Token": readCsrfToken() },
+      body: JSON.stringify({ action: "change_password", password })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Не удалось изменить пароль.");
+    window.location.href = "lk.html";
+  } catch (error) {
+    errorEl.textContent = error.message || "Ошибка смены пароля.";
+  }
+}
+</script>
 <script>
 const SUPABASE_URL = window.SUBTEXT_SUPABASE?.url || "";
 const SUPABASE_ANON_KEY = window.SUBTEXT_SUPABASE?.anonKey || "";
