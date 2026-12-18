@@ -242,3 +242,26 @@ Any change to visible wording, colors, layout, navigation, or interaction requir
 - Rotate session IDs on login/password change; expire and revoke sessions on logout, password change, and administrative reset.
 - Rate-limit login by normalized account identifier and source address, use generic authentication errors, and record security events without recording passwords or raw session tokens.
 - Teacher accounts receive the same or stronger controls in their later migration. Existing teacher UI is not redesigned now.
+
+
+## 13. Source-of-truth correction from the legacy Apps Script
+
+A closer trace of 222.js confirms that the live legacy model is **course-based**, not teacher/student based:
+
+- COURSE_TABLES maps each subject to one shared course workbook.
+- A student's subject list is read from the subject field in the main student sheet.
+- Lessons, materials, shop items, achievements, individual slots and group slots are read from the corresponding course workbook.
+- Lesson assignment IDs determine whether a lesson is visible to a student.
+- Student support messages are stored once in the shared support sheet.
+- Notifications can target one or more student IDs or a global audience; per-student read state is tracked separately.
+- The old student API does not resolve a teacher for each student+subject pair.
+
+Therefore, the MySQL target schema uses student_courses (student ↔ course) and course-scoped content tables. teacher_courses separately records which teacher may access which course in the later teacher phase. No teacher/student relationship is guessed from subject names. This supersedes the earlier draft references to teacher-owned enrollments for student-facing content.
+
+The import must materialize notification recipient rows for each targeted student; global notifications receive one recipient row per active student at import time. Group booking capacity is enforced transactionally. Support messages are stored once, matching the legacy behavior.
+
+## 14. Teacher workflow continuity gate
+
+The existing teacher cabinet remains on its current Google Apps Script UI during this phase. However, once student writes move to MySQL, the old teacher UI must still be able to see new homework, bookings, support messages and shop orders and must be able to make the teacher-side updates students expect (homework review/feedback, slot availability, group management, shop/order status, lesson/material/achievement changes).
+
+A production student cutover is blocked until a compatibility bridge is implemented and tested. The bridge may keep the current teacher UI intact while routing its data operations to MySQL, or mirror/synchronize the necessary records with explicit conflict rules. Google Sheets may be used temporarily as a compatibility mirror, but MySQL remains the authoritative source after cutover. No silent one-way divergence is acceptable.
