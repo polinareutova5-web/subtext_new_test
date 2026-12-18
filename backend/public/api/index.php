@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../../app/bootstrap.php';
+require_once __DIR__ . '/../../app/teacher_api.php';
 
 function issueSession(string $accountId): void {
     $token = bin2hex(random_bytes(32));
@@ -304,6 +305,7 @@ try {
     if(!in_array($method,['GET','POST'],true)) jsonResponse(['success'=>false,'error'=>'Метод не поддерживается.'],405);
     $input=$method==='POST'?requestData():[];
     $action=(string)($input['action'] ?? $_GET['action'] ?? 'get_cabinet');
+    if(str_starts_with($action,'teacher_')) teacherApi($action,$input);
     if($action==='login') loginStudent($input);
     if($action==='logout') { currentStudent(true); logoutStudent(); }
     if($action==='change_password') changeStudentPassword($input);
