@@ -453,6 +453,12 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
       <button onclick="enterById()">Войти</button>
     </div>
 
+    <div id="passwordChangePanel" class="form-wrap" style="display:none;margin-top:14px">
+      <p>При первом входе придумайте новый постоянный пароль.</p>
+      <input type="password" id="newPassword" placeholder="Новый пароль (не менее 10 символов)" autocomplete="new-password">
+      <input type="password" id="confirmPassword" placeholder="Повторите новый пароль" autocomplete="new-password">
+      <button type="button" onclick="changeTemporaryPassword()">Сохранить новый пароль</button>
+    </div>
     <div id="errorMsg" class="error"></div>
     <div class="hint">Введите ID и индивидуальный пароль, выданные преподавателем</div>
   </div>
@@ -506,16 +512,11 @@ async function enterById() {
   const password = document.getElementById("passwordInput").value;
   const errorEl = document.getElementById("errorMsg");
   errorEl.textContent = "";
-
-  if (!id || !password) {
-    errorEl.textContent = "Введите ID и пароль";
-    return;
-  }
+  if (!id || !password) { errorEl.textContent = "Введите ID и пароль"; return; }
   if (!STUDENT_AUTH_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("YOUR_PROJECT_REF")) {
-    errorEl.textContent = "Новая база ещё не подключена: ожидаются настройки Supabase.";
+    errorEl.textContent = "Не настроено подключение к Supabase.";
     return;
   }
-
   const button = document.querySelector(".form-wrap button");
   if (button) button.disabled = true;
   try {
@@ -525,18 +526,49 @@ async function enterById() {
       body: JSON.stringify({ action: "login", id, password })
     });
     const data = await res.json();
-    if (!res.ok || !data.success || !data.access_token) {
-      throw new Error(data.error || "Неверный ID или пароль");
-    }
+    if (!res.ok || !data.success || !data.access_token) throw new Error(data.error || "Неверный ID или пароль");
     sessionStorage.setItem("subtext_access_token", data.access_token);
     sessionStorage.setItem("subtext_refresh_token", data.refresh_token || "");
     sessionStorage.setItem("subtext_student_id", String(data.user?.id || ""));
     sessionStorage.setItem("subtext_legacy_id", id);
+    if (data.must_change_password) {
+      document.getElementById("passwordChangePanel").style.display = "flex";
+      document.getElementById("passwordInput").disabled = true;
+      document.getElementById("idInput").disabled = true;
+      document.querySelector(".form-wrap button").style.display = "none";
+      errorEl.textContent = "Для безопасности сначала установите новый пароль.";
+      return;
+    }
     window.location.href = "lk.html";
   } catch (error) {
     errorEl.textContent = error.message || "Не удалось войти. Попробуйте ещё раз.";
   } finally {
     if (button) button.disabled = false;
+  }
+}
+
+async function changeTemporaryPassword() {
+  const password = document.getElementById("newPassword").value;
+  const confirm = document.getElementById("confirmPassword").value;
+  const errorEl = document.getElementById("errorMsg");
+  errorEl.textContent = "";
+  if (password.length < 10) { errorEl.textContent = "Пароль должен содержать не менее 10 символов."; return; }
+  if (password !== confirm) { errorEl.textContent = "Пароли не совпадают."; return; }
+  try {
+    const res = await fetch(STUDENT_AUTH_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + sessionStorage.getItem("subtext_access_token")
+      },
+      body: JSON.stringify({ action: "change_password", password })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || "Не удалось изменить пароль.");
+    window.location.href = "lk.html";
+  } catch (error) {
+    errorEl.textContent = error.message || "Ошибка смены пароля.";
   }
 }
 </script>
