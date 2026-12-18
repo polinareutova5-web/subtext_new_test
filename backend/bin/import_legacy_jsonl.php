@@ -5,6 +5,9 @@ declare(strict_types=1);
 // Default is dry-run. Use --apply only with a fresh staging database and a verified backup.
 require_once __DIR__ . '/../app/bootstrap.php';
 
+$importStats=[];
+function statAdd(string $key,int $amount=1): void { global $importStats; $importStats[$key]=($importStats[$key]??0)+$amount; }
+
 if (PHP_SAPI !== 'cli') { fwrite(STDERR, "CLI only.\n"); exit(1); }
 if ($argc < 3) {
     fwrite(STDERR, "Usage: php import_legacy_jsonl.php <export.jsonl> <course-code> [--apply]\n");
@@ -89,7 +92,7 @@ function studentId(MysqliConnection $pdo,string $legacyId): ?string {
 }
 function getOrCreateStudent(MysqliConnection $pdo,array $p): ?string {
     $legacy=trim((string)val($p,['userId','user_id','id'],0,''));
-    if($legacy==='')return null;
+    if($legacy===''){statAdd('student_rows_missing_id');return null;}
     $name=trim((string)val($p,['username','name','имя'],1,'Ученик'));
     $coins=(int)val($p,['coins','монеты'],3,0);
     $lessons=val($p,['lessons_remaining','remaining_lessons','paid_lessons','lessons_left','оплаченные уроки','осталось уроков'],2,null);
@@ -99,10 +102,12 @@ function getOrCreateStudent(MysqliConnection $pdo,array $p): ?string {
     $avatar=val($p,['аватар','avatar','avatarUrl','avatar_url'],8,null);
     $q=$pdo->prepare('SELECT id FROM student_profiles WHERE legacy_id=?');$q->execute([$legacy]);$id=$q->fetchColumn();
     if($id){
+        statAdd('student_profiles_updated');
         $pdo->prepare('UPDATE student_profiles SET display_name=?,coins=?,lessons_remaining=?,legacy_joined_text=?,legacy_lesson_link=?,legacy_schedule_text=?,avatar_url=? WHERE id=?')
             ->execute([$name,$coins,$lessons!==null?(int)$lessons:null,$joined!==null?(string)$joined:null,$link,$schedule,$avatar,$id]);
         return (string)$id;
     }
+    statAdd('student_profiles_created');
     $id=uuid();
     $pdo->prepare('INSERT INTO student_profiles(id,legacy_id,display_name,coins,lessons_remaining,legacy_joined_text,legacy_lesson_link,legacy_schedule_text,avatar_url) VALUES(?,?,?,?,?,?,?,?,?)')
         ->execute([$id,$legacy,$name,$coins,$lessons!==null?(int)$lessons:null,$joined!==null?(string)$joined:null,$link,$schedule,$avatar]);
@@ -121,7 +126,7 @@ function importMainRow(MysqliConnection $pdo,string $sheet,array $p,int $row): v
         return;
     }
     if($sheet==='Прогресс'){
-        $sid=studentId($pdo,trim((string)val($p,['userId','user_id','id'],0,'')));if(!$sid)return;
+        $sid=studentId($pdo,trim((string)val($p,['userId','user_id','id'],0,'')));if(!$sid){statAdd('progress_rows_unmatched_student');return;}
         $cid=courseId($pdo,courseCode(val($p,['course','subject'],1,'')));
         $progress=max(0,min(100,(float)val($p,['progress'],2,0)));
         $level=(string)val($p,['level'],3,'');$rank=val($p,['schoolRank','school_rank'],4,null);$top=val($p,['schoolTopText','school_top_text'],5,null);
@@ -130,7 +135,7 @@ function importMainRow(MysqliConnection $pdo,string $sheet,array $p,int $row): v
         return;
     }
     if($sheet==='Поддержка'){
-        $sid=studentId($pdo,trim((string)val($p,['userId','user_id','id'],1,'')));if(!$sid)return;
+        $sid=studentId($pdo,trim((string)val($p,['userId','user_id','id'],1,'')));if(!$sid){statAdd('support_rows_unmatched_student');return;}
         $legacy='support:'.$row;$date=dateTimeValue(val($p,['date','Дата','created_at'],0,'')) ?: gmdate('Y-m-d H:i:s');
         $question=(string)val($p,['question','вопрос'],2,'');$answer=(string)val($p,['answer','ответ'],3,'');
         $pdo->prepare('INSERT INTO support_messages(id,legacy_id,student_id,question,answer,created_at,answered_at) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE question=VALUES(question),answer=VALUES(answer),answered_at=VALUES(answered_at)')
@@ -157,7 +162,7 @@ function importMainRow(MysqliConnection $pdo,string $sheet,array $p,int $row): v
         $readBy=listValues(val($p,['readBy','read_by'],7,''));$status=strtolower(trim((string)val($p,['Статус','status'],5,'')));
         $readAll=in_array($status,['read','прочитано'],true);
         $insert=$pdo->prepare('INSERT INTO notification_recipients(notification_id,student_id,read_at) VALUES(?,?,?) ON DUPLICATE KEY UPDATE read_at=COALESCE(notification_recipients.read_at,VALUES(read_at))');
-        foreach($targets as $targetId){$sid=studentId($pdo,(string)$targetId);if(!$sid)continue;$read=($readAll||in_array((string)$targetId,$readBy,true))?$date:null;$insert->execute([$nid,$sid,$read]);}
+        foreach($targets as $targetId){$sid=studentId($pdo,(string)$targetId);if(!$sid){statAdd('notification_targets_unmatched');continue;}$read=($readAll||in_array((string)$targetId,$readBy,true))?$date:null;$insert->execute([$nid,$sid,$read]);}
         return;
     }
 }
@@ -173,7 +178,7 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         $q=$pdo->prepare('INSERT INTO lessons(id,course_id,legacy_id,lesson_number,lesson_url,homework_url,subject_label) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE lesson_number=VALUES(lesson_number),lesson_url=VALUES(lesson_url),homework_url=VALUES(homework_url),subject_label=VALUES(subject_label)');
         $q->execute([uuid(),$cid,$legacy,$num,(string)$link,(string)$hw,$subject]);
         $q=$pdo->prepare('SELECT id FROM lessons WHERE course_id=? AND legacy_id=?');$q->execute([$cid,$legacy]);$lid=(string)$q->fetchColumn();
-        foreach($assigned as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO lesson_assignments(lesson_id,student_id) VALUES(?,?)')->execute([$lid,$sid]);}
+        foreach($assigned as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO lesson_assignments(lesson_id,student_id) VALUES(?,?)')->execute([$lid,$sid]);else statAdd('lesson_assignments_unmatched');}
         return;
     }
     if($sheet==='Материалы'){
@@ -191,7 +196,8 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         $dateText=(string)val($p,['date','Дата'],1,'');$timeText=(string)val($p,['time','Время'],2,'');
         $starts=dateTimeValue($dateText,$timeText);if(!$starts)return;
         $status=strtolower(trim((string)val($p,['status','Статус'],3,'free')));$status=$status==='free'?'available':(in_array($status,['booked','cancelled','completed'],true)?$status:'available');
-        $bookedBy=studentId($pdo,trim((string)val($p,['userId','user_id'],4,'')));
+        $rawBookedBy=trim((string)val($p,['userId','user_id'],4,''));$bookedBy=studentId($pdo,$rawBookedBy);
+        if($status==='booked' && !$bookedBy)statAdd($rawBookedBy!==''?'booked_slots_unmatched_student':'booked_slots_without_student');
         $contact=(string)val($p,['contact','контакт'],6,'');$bookedAt=dateTimeValue(val($p,['bookingDate','booking_date'],7,''));
         $pdo->prepare('INSERT INTO individual_slots(id,course_id,legacy_id,starts_at,legacy_date_text,legacy_time_text,status,booked_by_student_id,booked_at,contact) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),legacy_date_text=VALUES(legacy_date_text),legacy_time_text=VALUES(legacy_time_text),status=VALUES(status),booked_by_student_id=VALUES(booked_by_student_id),booked_at=VALUES(booked_at),contact=VALUES(contact)')
             ->execute([uuid(),$cid,$legacy,$starts,$dateText,$timeText,$status,$bookedBy,$bookedAt,$contact]);return;
@@ -205,7 +211,7 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         $pdo->prepare('INSERT INTO group_slots(id,course_id,legacy_id,starts_at,legacy_date_text,legacy_time_text,title,capacity,legacy_booked_count,status) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),legacy_date_text=VALUES(legacy_date_text),legacy_time_text=VALUES(legacy_time_text),title=VALUES(title),capacity=VALUES(capacity),legacy_booked_count=VALUES(legacy_booked_count),status=VALUES(status)')
             ->execute([uuid(),$cid,$legacy,$starts,$dateText,$timeText,$title,$capacity,$legacyCount,$status]);
         $q=$pdo->prepare('SELECT id FROM group_slots WHERE course_id=? AND legacy_id=?');$q->execute([$cid,$legacy]);$gid=(string)$q->fetchColumn();
-        foreach($ids as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$gid,$sid]);}
+        foreach($ids as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$gid,$sid]);else statAdd('group_bookings_unmatched_student');}
         return;
     }
     if($sheet==='ДЗ'||$sheet==='Ответы на форму (1)'){
@@ -224,8 +230,8 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
             $archiveLegacy='form:'.$row;
             $pdo->prepare('INSERT INTO legacy_homework_archive(id,legacy_id,raw_student_id,student_name,matched_student_id,course_id,lesson_number,comment,file_url,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE raw_student_id=VALUES(raw_student_id),student_name=VALUES(student_name),matched_student_id=VALUES(matched_student_id),lesson_number=VALUES(lesson_number),comment=VALUES(comment),file_url=VALUES(file_url),submitted_at=VALUES(submitted_at)')
                 ->execute([uuid(),$archiveLegacy,$user ?: null,$studentName ?: null,$sid,$cid,$lesson ?: null,$text ?: null,$fileUrl ?: null,$submitted]);
-            if(!$sid)return;
-        }elseif(!$sid){return;}
+            if(!$sid){statAdd('archive_homework_unmatched_student');return;}
+        }elseif(!$sid){statAdd('current_homework_unmatched_student');return;}
         $submitted=$submitted ?: gmdate('Y-m-d H:i:s');
         if($archive){
             $duplicate=$pdo->prepare('SELECT id FROM homework_submissions WHERE student_id=? AND course_id=? AND lesson_number=? AND COALESCE(comment,"")=? AND COALESCE(file_url,"")=? AND submitted_at BETWEEN DATE_SUB(?,INTERVAL 1 DAY) AND DATE_ADD(?,INTERVAL 1 DAY) LIMIT 1');
@@ -240,11 +246,11 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         $pdo->prepare('INSERT INTO achievements(id,course_id,legacy_id,title,image_url) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),image_url=VALUES(image_url)')
             ->execute([uuid(),$cid,$legacy,$title,$image]);
         $q=$pdo->prepare('SELECT id FROM achievements WHERE course_id=? AND legacy_id=?');$q->execute([$cid,$legacy]);$aid=(string)$q->fetchColumn();
-        foreach(listValues(val($p,['userIds','user_ids','studentIds','ученики'],0,'')) as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO student_achievements(achievement_id,student_id) VALUES(?,?)')->execute([$aid,$sid]);}
+        foreach(listValues(val($p,['userIds','user_ids','studentIds','ученики'],0,'')) as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO student_achievements(achievement_id,student_id) VALUES(?,?)')->execute([$aid,$sid]);else statAdd('achievement_recipients_unmatched');}
         return;
     }
     if($sheet==='Заказы'){
-        $sid=studentId($pdo,trim((string)val($p,['userId','user_id'],1,'')));if(!$sid)return;
+        $sid=studentId($pdo,trim((string)val($p,['userId','user_id'],1,'')));if(!$sid){statAdd('orders_unmatched_student');return;}
         $date=dateTimeValue(val($p,['date','Дата','created_at'],0,'')) ?: gmdate('Y-m-d H:i:s');
         $name=(string)val($p,['item','товар','name'],3,'Заказ');$price=(int)val($p,['price','цена'],4,0);$status=(string)val($p,['status','Статус'],5,'Новый');
         $pdo->prepare('INSERT INTO shop_orders(id,student_id,course_id,legacy_id,item_title,price,status,created_at) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE item_title=VALUES(item_title),price=VALUES(price),status=VALUES(status),created_at=VALUES(created_at)')
@@ -277,5 +283,6 @@ try{
         else importCourseRow($pdo,$sheet,$payload,$row,$defaultCourse);
     }
     $pdo->commit();
-    echo "Import applied to the configured database. Staging and normalized rows committed atomically.\n";
+    echo "Import applied to the configured database. Staging and normalized rows committed atomically.\\n";
+    if($importStats){echo "Data-quality summary (aggregate counts only):\\n";foreach($importStats as $key=>$value)echo $key.": ".$value."\\n";}
 }catch(Throwable $e){$pdo->rollBack();fwrite(STDERR,"Import failed; transaction rolled back: ".$e->getMessage()."\n");exit(1);}
