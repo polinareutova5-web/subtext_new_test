@@ -225,7 +225,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
     }
     if($action==='get_group_slots') {
         if(!$courseIds)jsonResponse(['success'=>true,'slots'=>[]]);
-        $q=$pdo->prepare('SELECT g.id,g.title,g.starts_at,g.capacity,COUNT(b.student_id) AS booked_count FROM group_slots g LEFT JOIN group_bookings b ON b.group_slot_id=g.id WHERE '.$filter.' AND g.status="open" GROUP BY g.id ORDER BY g.starts_at');$q->execute($filterArgs);
+        $q=$pdo->prepare('SELECT g.id,g.title,g.starts_at,g.capacity,GREATEST(COUNT(b.student_id), COALESCE(g.legacy_booked_count,0)) AS booked_count FROM group_slots g LEFT JOIN group_bookings b ON b.group_slot_id=g.id WHERE '.$filter.' AND g.status="open" GROUP BY g.id ORDER BY g.starts_at');$q->execute($filterArgs);
         jsonResponse(['success'=>true,'slots'=>array_map(fn($g)=>['id'=>$g['id'],'title'=>$g['title'],'date'=>$g['starts_at'],'time'=>'','capacity'=>(int)$g['capacity'],'bookedCount'=>(int)$g['booked_count']],$q->fetchAll())]);
     }
     if($action==='book_group_slot') {
@@ -234,7 +234,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
         try{
             $q=$pdo->prepare('SELECT * FROM group_slots WHERE id=? FOR UPDATE');$q->execute([$slotId]);$slot=$q->fetch();
             if(!$slot || $slot['status']!=='open' || !in_array($slot['course_id'],$courseIds,true))throw new DomainException('Групповое занятие недоступно.');
-            $q=$pdo->prepare('SELECT COUNT(*) FROM group_bookings WHERE group_slot_id=?');$q->execute([$slotId]);
+            $q=$pdo->prepare('SELECT GREATEST(COUNT(*), COALESCE((SELECT legacy_booked_count FROM group_slots WHERE id=?),0)) FROM group_bookings WHERE group_slot_id=?');$q->execute([$slotId,$slotId]);
             if((int)$q->fetchColumn()>=(int)$slot['capacity'])throw new DomainException('Мест больше нет. Обновите список групповых занятий.');
             $pdo->prepare('INSERT INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$slotId,$studentId]);
             $pdo->prepare('INSERT IGNORE INTO schedule_entries(id,student_id,course_id,starts_at,title,source,source_id) VALUES(?,?,?,?,?,"group_slot",?)')->execute([uuid(),$studentId,$slot['course_id'],$slot['starts_at'],$slot['title'],$slotId]);
