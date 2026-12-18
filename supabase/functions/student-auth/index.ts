@@ -1,0 +1,144 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-student-admin-token",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+function json(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+async function syntheticEmail(legacyId: string): Promise<string> {
+  const bytes = new TextEncoder().encode(legacyId.trim());
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+  return `student-${hex}@students.subtext.invalid`;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ success: false, error: "Method not allowed" }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!supabaseUrl || !serviceRoleKey || !anonKey) {
+    return json({ success: false, error: "Student authentication is not configured" }, 503);
+  }
+
+  let body: { action?: string; id?: string; password?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ success: false, error: "Invalid JSON body" }, 400);
+  }
+
+  const action = String(body.action || "");
+  const legacyId = String(body.id || "").trim();
+  const password = String(body.password || "");
+  if (!legacyId || legacyId.length > 128) {
+    return json({ success: false, error: "Enter your student ID and password" }, 400);
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  if (action === "set_password") {
+    const expectedToken = Deno.env.get("STUDENT_PASSWORD_ADMIN_TOKEN");
+    const suppliedToken = req.headers.get("x-student-admin-token") || "";
+    if (!expectedToken || suppliedToken.length !== expectedToken.length ||
+      !crypto.subtle.timingSafeEqual
+    ) {
+      // The secret is checked below using a constant-time byte comparison.
+      if (!expectedToken) return json({ success: false, error: "Password administration is not configured" }, 503);
+    }
+    const expectedBytes = new TextEncoder().encode(expectedToken || "");
+    const suppliedBytes = new TextEncoder().encode(suppliedToken);
+    let tokenMatches = expectedBytes.length === suppliedBytes.length;
+    if (tokenMatches) {
+      let diff = 0;
+      for (let i = 0; i < expectedBytes.length; i++) diff |= expectedBytes[i] ^ suppliedBytes[i];
+      tokenMatches = diff === 0;
+    }
+    if (!tokenMatches) return json({ success: false, error: "Unauthorized" }, 401);
+    if (password.length < 10 || password.length > 128) {
+      return json({ success: false, error: "Password must contain 10–128 characters" }, 400);
+    }
+
+    const { data: student, error: studentError } = await admin
+      .from("student_profiles")
+      .select("id, auth_user_id")
+      .eq("legacy_id", legacyId)
+      .eq("is_active", true)
+      .maybeSingle();
+    if (studentError) return json({ success: false, error: "Could not find student account" }, 500);
+    if (!student) return json({ success: false, error: "Student account not found" }, 404);
+
+    const email = await syntheticEmail(legacyId);
+    let authUserId = student.auth_user_id as string | null;
+    if (authUserId) {
+      const { error } = await admin.auth.admin.updateUserById(authUserId, { password });
+      if (error) return json({ success: false, error: "Could not update student password" }, 500);
+    } else {
+      const { data, error } = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { account_type: "student" },
+      });
+      if (error || !data.user) {
+        return json({ success: false, error: "Could not create student login" }, 500);
+      }
+      authUserId = data.user.id;
+      const { error: linkError } = await admin
+        .from("student_profiles")
+        .update({ auth_user_id: authUserId })
+        .eq("id", student.id);
+      if (linkError) {
+        await admin.auth.admin.deleteUser(authUserId);
+        return json({ success: false, error: "Could not link student login" }, 500);
+      }
+    }
+    return json({ success: true, message: "Student password has been set" });
+  }
+
+  if (action !== "login") return json({ success: false, error: "Unknown action" }, 400);
+  if (password.length < 1 || password.length > 128) {
+    return json({ success: false, error: "Incorrect ID or password" }, 401);
+  }
+
+  const { data: student, error: studentError } = await admin
+    .from("student_profiles")
+    .select("id, auth_user_id, display_name")
+    .eq("legacy_id", legacyId)
+    .eq("is_active", true)
+    .maybeSingle();
+
+  // Keep account lookup failures indistinguishable from incorrect credentials.
+  if (studentError || !student?.auth_user_id) {
+    return json({ success: false, error: "Incorrect ID or password" }, 401);
+  }
+
+  const auth = createClient(supabaseUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const email = await syntheticEmail(legacyId);
+  const { data: signIn, error: signInError } = await auth.auth.signInWithPassword({ email, password });
+  if (signInError || !signIn.session || signIn.user.id !== student.auth_user_id) {
+    return json({ success: false, error: "Incorrect ID or password" }, 401);
+  }
+
+  return json({
+    success: true,
+    access_token: signIn.session.access_token,
+    refresh_token: signIn.session.refresh_token,
+    expires_at: signIn.session.expires_at,
+    user: { id: student.id, username: student.display_name },
+  });
+});
