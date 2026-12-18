@@ -51,7 +51,7 @@ Legend:
 - [x] One support conversation per student message; support recipients can be associated with teachers by shared course permissions.
 - [~] Configure and verify support email delivery on REG.RU.
 - [x] Initial PHP teacher workspace can view course-scoped students, homework and support; review homework, reply to support, view bookings and download private homework attachments.
-- [~] Expand teacher workspace to manage lessons, materials, shop, achievements, slots, orders and student progress; preserve server-side course authorization.
+- [x] Structured teacher operations now manage lessons, materials, shop items, achievements, per-course progress, individual/group slots and order statuses, with server-side course authorization.
 - [~] Verify teacher feedback and homework history display in the student cabinet using imported staging records.
 
 ## Notifications
