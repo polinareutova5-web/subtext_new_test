@@ -4,7 +4,7 @@
 <header class="top"><div class="brand">SUBTEXT</div><div class="toolbar"><span id="teacher-name" class="muted"></span><button class="danger" onclick="logout()">Выйти</button></div></header>
 <main class="wrap"><section class="welcome"><div><h1 style="margin:0 0 6px">Кабинет преподавателя</h1><div class="muted">Рабочее пространство Subtext</div></div><div class="toolbar"><label for="course">Предмет:</label><select id="course" onchange="loadTab()"></select></div></section>
 <section id="metrics" class="grid"></section>
-<nav class="tabs"><button data-tab="students" class="active" onclick="selectTab('students')">Ученики</button><button data-tab="homework" onclick="selectTab('homework')">Домашние задания</button><button data-tab="support" onclick="selectTab('support')">Поддержка</button><button data-tab="schedule" onclick="selectTab('schedule')">Расписание</button><button data-tab="content" onclick="selectTab('content')">Материалы и уроки</button></nav>
+<nav class="tabs"><button data-tab="students" class="active" onclick="selectTab('students')">Ученики</button><button data-tab="homework" onclick="selectTab('homework')">Домашние задания</button><button data-tab="support" onclick="selectTab('support')">Поддержка</button><button data-tab="schedule" onclick="selectTab('schedule')">Расписание</button><button data-tab="content" onclick="selectTab('content')">Материалы и уроки</button><button data-tab="orders" onclick="selectTab(&quot;orders&quot;)">Заказы</button></nav>
 <section class="panel"><div class="welcome"><h2 id="section-title" style="margin:0">Ученики</h2><button class="primary" onclick="loadTab()">Обновить</button></div><div id="content"><div class="empty">Загрузка кабинета…</div></div></section>
 </main>
 <script>
@@ -26,4 +26,4 @@ if(activeTab==="content"){d=await api("teacher_get_content",{course:course()});c
 async function review(id,status){try{await api("teacher_review_homework",{homeworkId:id,status,feedback:document.getElementById("fb-"+id).value});await loadTab();}catch(e){alert(e.message);}}
 async function reply(id){try{await api("teacher_reply_support",{messageId:id,answer:document.getElementById("reply-"+id).value});await loadTab();}catch(e){alert(e.message);}}
 init();
-</script></body></html>
+</script><script src="teacher-admin.js"></script></body></html>
