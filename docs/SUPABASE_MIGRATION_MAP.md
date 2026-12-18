@@ -90,3 +90,6 @@ This document is based on the uploaded workbooks `Subtext_new.xlsx` and `Subtext
 ## Why the live front end is not switched yet
 
 The repository currently has no Supabase project URL or public key configured, and the uploaded workbook does not specify which teacher owns each student+subject enrolment where teacher subject permissions overlap. Switching the production student cabinet before those two facts are resolved would either break login/data loading or assign students to the wrong teacher. The existing Google Sheets API therefore remains the live fallback during this preparation stage.
+
+
+> Historical document: this map describes the abandoned Supabase migration design. The current target and corrected course-based model are documented in docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md. Use scripts/export_legacy_workbooks_jsonl.py and backend/bin/import_legacy_jsonl.php for the PHP/MySQL staging path. Teacher passwords are never exported; the Доступ sheet is sanitized to login/name/course/access metadata only.
