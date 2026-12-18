@@ -25,5 +25,4 @@ if(activeTab==="content"){d=await api("teacher_get_content",{course:course()});c
 }catch(e){root.innerHTML='<p class="error">'+esc(e.message)+'</p>';}}
 async function review(id,status){try{await api("teacher_review_homework",{homeworkId:id,status,feedback:document.getElementById("fb-"+id).value});await loadTab();}catch(e){alert(e.message);}}
 async function reply(id){try{await api("teacher_reply_support",{messageId:id,answer:document.getElementById("reply-"+id).value});await loadTab();}catch(e){alert(e.message);}}
-init();
-</script><script src="teacher-admin.js"></script></body></html>
+</script><script src="teacher-admin.js"></script><script>init();</script></body></html>
