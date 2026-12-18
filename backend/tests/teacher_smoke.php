@@ -43,6 +43,29 @@ $reply=teacherRequest(['action'=>'teacher_reply_support','messageId'=>$messageId
 teacherAssert($reply['status']===200&&($reply['data']['success']??false),'Teacher support reply failed.');
 $check=db()->prepare('SELECT answer FROM support_messages WHERE id=?');$check->execute([$messageId]);
 teacherAssert($check->fetchColumn()==='Synthetic reply','Teacher reply was not stored.');
+
+$content=teacherRequest(['action'=>'teacher_get_content','course'=>'english'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($content['status']===200,'Teacher content read failed.');
+$lesson=teacherRequest(['action'=>'teacher_save_lesson','course'=>'english','lessonNumber'=>'ci-teacher-lesson','title'=>'Teacher-created lesson','lessonUrl'=>'https://example.test/lesson'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($lesson['status']===200&&($lesson['data']['success']??false),'Teacher lesson creation failed.');
+$material=teacherRequest(['action'=>'teacher_save_material','course'=>'english','title'=>'Teacher-created material','url'=>'https://example.test/material'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($material['status']===200,'Teacher material creation failed.');
+$shop=teacherRequest(['action'=>'teacher_save_shop_item','course'=>'english','title'=>'Teacher-created item','price'=>10,'description'=>'CI test'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($shop['status']===200,'Teacher shop item creation failed.');
+$achievement=teacherRequest(['action'=>'teacher_save_achievement','course'=>'english','title'=>'Teacher-created achievement'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($achievement['status']===200,'Teacher achievement creation failed.');
+$progress=teacherRequest(['action'=>'teacher_update_progress','course'=>'english','studentProfileId'=>$student['id'],'progress'=>55,'level'=>'B1','schoolRank'=>'2'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($progress['status']===200,'Teacher progress update failed.');
+$slot=teacherRequest(['action'=>'teacher_save_individual_slot','course'=>'english','date'=>'2027-01-10','time'=>'12:00'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($slot['status']===200,'Teacher individual slot creation failed.');
+$group=teacherRequest(['action'=>'teacher_save_group_slot','course'=>'english','date'=>'2027-01-11','time'=>'13:00','title'=>'CI teacher group','capacity'=>2],$cookies,$cookies['subtext_csrf']);
+teacherAssert($group['status']===200,'Teacher group slot creation failed.');
+$orders=teacherRequest(['action'=>'teacher_get_orders','course'=>'english'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($orders['status']===200,'Teacher order list failed.');
+if(!empty($orders['data']['orders'][0]['id'])){
+ $orderUpdate=teacherRequest(['action'=>'teacher_update_order','course'=>'english','orderId'=>$orders['data']['orders'][0]['id'],'status'=>'В обработке'],$cookies,$cookies['subtext_csrf']);
+ teacherAssert($orderUpdate['status']===200,'Teacher order status update failed.');
+}
 $logout=teacherRequest(['action'=>'teacher_logout'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($logout['status']===200,'Teacher logout failed.');
 $after=teacherRequest(['action'=>'teacher_get_dashboard'],$cookies,$cookies['subtext_csrf']);
