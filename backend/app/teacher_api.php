@@ -185,5 +185,125 @@ function teacherApi(string $action,array $input): never {
         jsonResponse(['success'=>true,'lessons'=>$lessons,'materials'=>$materials,'shop'=>$shop,'achievements'=>$achievements]);
     }
 
+
+    if($action==='teacher_update_progress'){
+        $studentId=(string)($input['studentProfileId']??'');$progress=filter_var($input['progress']??null,FILTER_VALIDATE_FLOAT);
+        $level=trim((string)($input['level']??''));$rank=trim((string)($input['schoolRank']??''));$top=trim((string)($input['schoolTopText']??''));
+        if(!$courseIds||$studentId===''||$progress===false||$progress<0||$progress>100)jsonResponse(['success'=>false,'error'=>'Проверьте ученика и прогресс (0–100).'],400);
+        $q=db()->prepare('SELECT sc.student_id,sc.course_id FROM student_courses sc WHERE sc.student_id=? AND sc.course_id IN ('.placeholders(count($courseIds)).') AND sc.status="active" LIMIT 1');
+        $q->execute(array_merge([$studentId],$courseIds));$enrollment=$q->fetch();
+        if(!$enrollment)jsonResponse(['success'=>false,'error'=>'Ученик не относится к назначенному предмету.'],403);
+        $rankValue=$rank!==''&&ctype_digit($rank)?(int)$rank:null;
+        db()->prepare('INSERT INTO course_progress(id,student_id,course_id,progress,level,school_rank,school_top_text)
+            VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE progress=VALUES(progress),level=VALUES(level),school_rank=VALUES(school_rank),school_top_text=VALUES(school_top_text)')
+            ->execute([uuid(),$studentId,$enrollment['course_id'],$progress,$level!==''?$level:null,$rankValue,$top!==''?$top:null]);
+        audit((string)$teacher['account_id'],'teacher.progress_updated','student',$studentId,['course_id'=>$enrollment['course_id'],'progress'=>$progress]);
+        jsonResponse(['success'=>true]);
+    }
+
+    if($action==='teacher_save_lesson'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
+        if($operation==='delete'){
+            if($id==='')jsonResponse(['success'=>false,'error'=>'Не указана запись.'],400);
+            db()->prepare('DELETE FROM lessons WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+            audit((string)$teacher['account_id'],'teacher.lesson_deleted','lesson',$id);jsonResponse(['success'=>true]);
+        }
+        $number=trim((string)($input['lessonNumber']??''));$title=trim((string)($input['title']??''));$url=trim((string)($input['lessonUrl']??''));$hw=trim((string)($input['homeworkUrl']??''));$subject=trim((string)($input['subject']??''));
+        if($number===''||mb_strlen($number)>80||mb_strlen($title)>255)jsonResponse(['success'=>false,'error'=>'Укажите номер урока и проверьте название.'],400);
+        foreach([$url,$hw] as $link)if($link!==''&&(!filter_var($link,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($link,PHP_URL_SCHEME)),['https','http'],true)))jsonResponse(['success'=>false,'error'=>'Ссылка должна быть корректным HTTP(S)-адресом.'],400);
+        if($id!==''){
+            db()->prepare('UPDATE lessons SET lesson_number=?,title=?,lesson_url=?,homework_url=?,subject_label=? WHERE id=? AND course_id=?')
+                ->execute([$number,$title!==''?$title:null,$url!==''?$url:null,$hw!==''?$hw:null,$subject!==''?$subject:null,$id,$courseId]);
+            $lessonId=$id;
+        }else{
+            $lessonId=uuid();db()->prepare('INSERT INTO lessons(id,course_id,lesson_number,title,lesson_url,homework_url,subject_label) VALUES(?,?,?,?,?,?,?)')
+                ->execute([$lessonId,$courseId,$number,$title!==''?$title:null,$url!==''?$url:null,$hw!==''?$hw:null,$subject!==''?$subject:null]);
+        }
+        if(isset($input['assignedStudentIds'])&&is_array($input['assignedStudentIds'])){
+            $assigned=array_values(array_unique(array_filter(array_map('strval',$input['assignedStudentIds']))));
+            if($assigned){
+                $q=db()->prepare('SELECT student_id FROM student_courses WHERE course_id=? AND status="active" AND student_id IN ('.placeholders(count($assigned)).')');
+                $q->execute(array_merge([$courseId],$assigned));$valid=array_column($q->fetchAll(),'student_id');
+                if(count($valid)!==count($assigned))jsonResponse(['success'=>false,'error'=>'Список учеников содержит ID вне выбранного предмета.'],403);
+            }
+            db()->beginTransaction();
+            try{
+                db()->prepare('DELETE FROM lesson_assignments WHERE lesson_id=?')->execute([$lessonId]);
+                $ins=db()->prepare('INSERT INTO lesson_assignments(lesson_id,student_id) VALUES(?,?)');
+                foreach($assigned as $sid)$ins->execute([$lessonId,$sid]);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+        }
+        audit((string)$teacher['account_id'],'teacher.lesson_saved','lesson',$lessonId,['course_id'=>$courseId]);
+        jsonResponse(['success'=>true,'id'=>$lessonId]);
+    }
+
+    if($action==='teacher_save_material'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
+        if($operation==='delete'){
+            db()->prepare('DELETE FROM materials WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+            audit((string)$teacher['account_id'],'teacher.material_deleted','material',$id);jsonResponse(['success'=>true]);
+        }
+        $title=trim((string)($input['title']??''));$url=trim((string)($input['url']??''));$category=trim((string)($input['category']??''));$sort=(int)($input['sortOrder']??100);
+        if($title===''||mb_strlen($title)>255||!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['https','http'],true))jsonResponse(['success'=>false,'error'=>'Укажите название и корректную ссылку.'],400);
+        if($id!=='')db()->prepare('UPDATE materials SET title=?,url=?,category=?,sort_order=? WHERE id=? AND course_id=?')->execute([$title,$url,$category!==''?$category:null,$sort,$id,$courseId]);
+        else{$id=uuid();db()->prepare('INSERT INTO materials(id,course_id,title,url,category,sort_order) VALUES(?,?,?,?,?,?)')->execute([$id,$courseId,$title,$url,$category!==''?$category:null,$sort]);}
+        audit((string)$teacher['account_id'],'teacher.material_saved','material',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
+    }
+
+    if($action==='teacher_save_shop_item'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
+        if($operation==='delete'){
+            db()->prepare('UPDATE shop_items SET is_active=0 WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+            audit((string)$teacher['account_id'],'teacher.shop_item_archived','shop_item',$id);jsonResponse(['success'=>true]);
+        }
+        $title=trim((string)($input['title']??''));$description=trim((string)($input['description']??''));$price=filter_var($input['price']??null,FILTER_VALIDATE_INT);$image=trim((string)($input['imageUrl']??''));$active=isset($input['isActive'])?(int)(bool)$input['isActive']:1;
+        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&!filter_var($image,FILTER_VALIDATE_URL)))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и ссылку на изображение.'],400);
+        if($id!=='')db()->prepare('UPDATE shop_items SET title=?,description=?,price=?,image_url=?,is_active=? WHERE id=? AND course_id=?')->execute([$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active,$id,$courseId]);
+        else{$id=uuid();db()->prepare('INSERT INTO shop_items(id,course_id,title,description,price,image_url,is_active) VALUES(?,?,?,?,?,?,?)')->execute([$id,$courseId,$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active]);}
+        audit((string)$teacher['account_id'],'teacher.shop_item_saved','shop_item',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
+    }
+
+    if($action==='teacher_save_achievement'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
+        if($operation==='delete'){
+            db()->prepare('DELETE FROM achievements WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+            audit((string)$teacher['account_id'],'teacher.achievement_deleted','achievement',$id);jsonResponse(['success'=>true]);
+        }
+        $title=trim((string)($input['title']??''));$description=trim((string)($input['description']??''));$image=trim((string)($input['imageUrl']??''));
+        if($title===''||mb_strlen($title)>255||($image!==''&&!filter_var($image,FILTER_VALIDATE_URL)))jsonResponse(['success'=>false,'error'=>'Проверьте название и ссылку на изображение.'],400);
+        if($id!=='')db()->prepare('UPDATE achievements SET title=?,description=?,image_url=? WHERE id=? AND course_id=?')->execute([$title,$description!==''?$description:null,$image!==''?$image:null,$id,$courseId]);
+        else{$id=uuid();db()->prepare('INSERT INTO achievements(id,course_id,title,description,image_url) VALUES(?,?,?,?,?)')->execute([$id,$courseId,$title,$description!==''?$description:null,$image!==''?$image:null]);}
+        if(isset($input['awardedStudentIds'])&&is_array($input['awardedStudentIds'])){
+            $awarded=array_values(array_unique(array_filter(array_map('strval',$input['awardedStudentIds']))));
+            if($awarded){
+                $q=db()->prepare('SELECT student_id FROM student_courses WHERE course_id=? AND status="active" AND student_id IN ('.placeholders(count($awarded)).')');
+                $q->execute(array_merge([$courseId],$awarded));$valid=array_column($q->fetchAll(),'student_id');
+                if(count($valid)!==count($awarded))jsonResponse(['success'=>false,'error'=>'Список учеников содержит ID вне выбранного предмета.'],403);
+            }
+            db()->beginTransaction();
+            try{
+                db()->prepare('DELETE FROM student_achievements WHERE achievement_id=?')->execute([$id]);
+                $ins=db()->prepare('INSERT INTO student_achievements(achievement_id,student_id) VALUES(?,?)');
+                foreach($awarded as $sid)$ins->execute([$id,$sid]);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+        }
+        audit((string)$teacher['account_id'],'teacher.achievement_saved','achievement',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
+    }
+
+    if($action==='teacher_update_order'){
+        $id=(string)($input['orderId']??'');$status=trim((string)($input['status']??''));
+        if(!in_array($status,['Новый','В обработке','Готов к выдаче','Выполнен','Отменён'],true))jsonResponse(['success'=>false,'error'=>'Недопустимый статус заказа.'],400);
+        $q=db()->prepare('SELECT course_id FROM shop_orders WHERE id=? LIMIT 1');$q->execute([$id]);$row=$q->fetch();
+        if(!$row||!in_array($row['course_id'],$courseIds,true))jsonResponse(['success'=>false,'error'=>'Заказ не найден или нет доступа.'],404);
+        db()->prepare('UPDATE shop_orders SET status=? WHERE id=?')->execute([$status,$id]);
+        audit((string)$teacher['account_id'],'teacher.order_status_updated','shop_order',$id,['status'=>$status]);jsonResponse(['success'=>true]);
+    }
+
     jsonResponse(['success'=>false,'error'=>'Неизвестное действие учительского кабинета.'],404);
 }
