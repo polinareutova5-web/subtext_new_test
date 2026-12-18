@@ -327,3 +327,8 @@ function getAchievementsForUser(course, userId) {
 Если отдельный лист пока делать не хочется, можно временно добавить в `Лист1` столбик `notifications` и возвращать его из API как `user.notifications`. Несколько уведомлений в одной ячейке можно разделять символом `|`, но для нормальной работы со статусами прочтения лучше отдельный лист.
 
 Важно: если просто добавить лист/столбик в Google Sheets, но не обновить Apps Script, сайт не сможет увидеть эти данные. Apps Script обязательно должен либо отдавать уведомления в общем ответе кабинета, либо поддерживать `action=get_notifications`.
+
+
+## Migration status
+
+The sections above describe the legacy Google Sheets / Apps Script workflow. The current selected migration target is REG.RU + PHP + MySQL. See backend/README.md and docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md for the active plan and staging implementation. The production student frontend is intentionally not switched yet.
