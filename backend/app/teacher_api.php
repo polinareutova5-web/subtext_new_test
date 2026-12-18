@@ -36,7 +36,8 @@ function currentTeacher(bool $allowPasswordChange = false): array {
 
 function teacherAllowedCourses(array $teacher): array {
     if(in_array($teacher['account_type'],['owner','admin'],true)){
-        return db()->prepare('SELECT id,code,name FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name')->execute([]) ? db()->prepare('SELECT id,code,name FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name')->fetchAll() : [];
+        $q=db()->prepare('SELECT id,code,name FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');
+        $q->execute();return $q->fetchAll();
     }
     $q=db()->prepare('SELECT c.id,c.code,c.name FROM teacher_courses tc JOIN course_catalog c ON c.id=tc.course_id
         WHERE tc.teacher_id=? AND tc.is_active=1 AND c.is_active=1 ORDER BY c.sort_order,c.name');
