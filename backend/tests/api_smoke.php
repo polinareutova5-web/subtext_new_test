@@ -62,6 +62,10 @@ assertApi($noCsrf['status']===419,'State-changing requests must reject missing C
 $cabinet=apiRequest('?action=get_cabinet&userId=student-2','GET',null,$cookies);
 assertApi($cabinet['status']===200 && ($cabinet['data']['user']['id']??'')===$legacyId,'Cabinet identity must come from the session, not userId query parameters.');
 assertApi(in_array('english',$cabinet['data']['user']['courses']??[],true),'Student course list was not returned.');
+assertApi((int)($cabinet['data']['user']['coins']??-1)===200 && (int)($cabinet['data']['user']['lessonsRemaining']??-1)===5,'Student balance or remaining lesson count was not returned.');
+assertApi(($cabinet['data']['user']['progressByCourse']['english']??null)==35 && ($cabinet['data']['user']['levels']['english']??'')==='A2','Per-course progress and level were not returned.');
+assertApi(($cabinet['data']['user']['link']??'')==='https://example.test/lesson','Legacy lesson link was not preserved.');
+
 assertApi(count($cabinet['data']['lessons']??[])===1,'Assigned lesson was not returned.');
 assertApi(count($cabinet['data']['materials']??[])===1,'Course material was not returned.');
 assertApi(count($cabinet['data']['shop']??[])===1,'Shop catalogue was not returned.');
