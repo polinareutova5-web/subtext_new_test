@@ -1,6 +1,6 @@
 # Student cabinet feature parity checklist
 
-Scope: preserve the existing student cabinet's appearance and user-visible behavior. The student UI is not redesigned in this migration. Teacher UI redesign is deferred; teacher workflow continuity remains a production cutover gate.
+Scope: preserve the existing student cabinet's appearance and user-visible behavior. A separate teacher workspace is being migrated to PHP/MySQL; the old spreadsheet-grid interface is replaced by structured, permission-checked operations.
 
 Legend:
 - [x] Backend contract implemented and covered by synthetic CI smoke tests.
@@ -29,7 +29,7 @@ Legend:
 - [x] Course materials.
 - [x] Shop catalogue and transactional purchase/coin deduction.
 - [x] Achievements and student awards.
-- [~] Contest page is copied unchanged in staging but still uses its legacy Apps Script endpoint; migrate or bridge it before retiring Google Apps Script.
+- [x] Winter Wish Contest public list and submission now use a PHP/MySQL endpoint with consent validation, duplicate-name protection and rate limiting; historical contest entries still need a source export.
 - [~] Import and reconcile real English course content.
 - [ ] Export/import every other active course workbook referenced by the legacy Apps Script.
 - [ ] Compare the rendered student cabinet against the current production UI on desktop and mobile; markup/CSS were copied unchanged, but a browser comparison is still required.
@@ -50,8 +50,9 @@ Legend:
 - [x] Preserve Google Form archive rows, including rows whose old student IDs no longer match.
 - [x] One support conversation per student message; support recipients can be associated with teachers by shared course permissions.
 - [~] Configure and verify support email delivery on REG.RU.
-- [ ] Implement the teacher compatibility bridge so current teachers can see and review new homework/support messages during the student cutover.
-- [ ] Verify teacher feedback and homework history display in the student cabinet.
+- [x] Initial PHP teacher workspace can view course-scoped students, homework and support; review homework, reply to support, view bookings and download private homework attachments.
+- [~] Expand teacher workspace to manage lessons, materials, shop, achievements, slots, orders and student progress; preserve server-side course authorization.
+- [~] Verify teacher feedback and homework history display in the student cabinet using imported staging records.
 
 ## Notifications
 
@@ -64,9 +65,21 @@ Legend:
 
 - [ ] REG.RU staging database and PHP runtime configured from the confirmed hosting specification.
 - [ ] All required course workbooks imported and reconciled.
-- [ ] Teacher compatibility bridge tested for homework, support, bookings, orders, shop, materials and lesson changes.
+- [~] Teacher workflow coverage: homework review, support replies and read-only booking/content views implemented; remaining structured management operations and order handling still required.
 - [ ] Frontend API adapter switched only in the staging copy; visual regression tests pass.
 - [ ] Security, authorization, concurrency, upload and backup/restore tests pass.
 - [ ] Owner acceptance and explicit production cutover approval.
 
-No production website, DNS, live database or deployed Apps Script was changed during this implementation phase.
+The new staging student, teacher and contest pages are being prepared under backend/public. No REG.RU files, live database, DNS or external Apps Script deployment have been changed from this repository work.
+
+
+## Teacher cabinet migration
+
+- [x] Teacher login uses POST, hashed passwords, HttpOnly session cookies, CSRF and login throttling.
+- [x] First login requires a new permanent password.
+- [x] Teacher permissions are resolved from teacher_courses on the server; the browser cannot submit a trusted access role.
+- [x] Teacher account provisioning CLI creates a new account and one-time credential CSV without importing legacy plaintext passwords.
+- [x] Course-scoped student list, homework queue/review, support queue/replies, schedule view and content view.
+- [x] Private homework downloads are streamed only after teacher/course authorization.
+- [~] Teacher account roster and course assignments must be entered from an approved source; the legacy Доступ sheet remains excluded.
+- [~] Full editing of lessons, materials, slots, shop, achievements, orders and student progress remains in progress.
