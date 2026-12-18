@@ -15,7 +15,7 @@ This folder contains the first implementation of the replacement backend. It is 
 
 - PHP 8.2+ (the supplied REG.RU specification lists PHP 8.2.36).
 - Percona Server / MySQL 8.0.16+ (the supplied REG.RU specification lists Percona 8.0.25).
-- PHP extensions: mysqli, mbstring and zip. The code uses mysqli, matching the confirmed REG.RU extension set. ZIP is required for DOCX/PPTX content validation; enable it on the hosting PHP runtime.
+- PHP extensions: mysqli, curl and mbstring, matching the confirmed REG.RU extension set. DOCX/PPTX archive structure is validated in PHP without requiring the optional ZIP extension.
 - MySQL 8.0.16+ with InnoDB and CHECK constraint support.
 - HTTPS enabled for all sign-in and cabinet traffic.
 - Homework storage directory outside the public document root.
