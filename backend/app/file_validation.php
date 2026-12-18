@@ -29,7 +29,7 @@ function validHomeworkBytes(string $bytes, string $extension): bool {
     $head=substr($bytes,0,8);
     if($extension==='pdf')return str_starts_with($bytes,'%PDF-');
     if(in_array($extension,['jpg','jpeg'],true))return str_starts_with($bytes,"\xFF\xD8\xFF");
-    if($extension==='png')return $head==="\x89PNG\\r\\n\x1A\\n";
+    if($extension==='png')return $head==="\x89PNG\r\n\x1A\n";
     if(in_array($extension,['doc','ppt'],true))return $head==="\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
     if($extension==='docx')return zipContainsEntries($bytes,['[Content_Types].xml','word/document.xml']);
     if($extension==='pptx')return zipContainsEntries($bytes,['[Content_Types].xml','ppt/presentation.xml']);
