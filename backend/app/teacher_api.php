@@ -271,6 +271,8 @@ function teacherApi(string $action,array $input): never {
         if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
         $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
         if($operation==='delete'){
+            $q=db()->prepare('SELECT COUNT(*) FROM student_achievements WHERE achievement_id=?');$q->execute([$id]);
+            if((int)$q->fetchColumn()>0)jsonResponse(['success'=>false,'error'=>'Нельзя удалить достижение, которое уже выдано ученикам.'],409);
             db()->prepare('DELETE FROM achievements WHERE id=? AND course_id=?')->execute([$id,$courseId]);
             audit((string)$teacher['account_id'],'teacher.achievement_deleted','achievement',$id);jsonResponse(['success'=>true]);
         }
@@ -336,7 +338,10 @@ function teacherApi(string $action,array $input): never {
         $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
         if($operation==='delete'){
             $q=db()->prepare('SELECT COUNT(*) FROM group_bookings WHERE group_slot_id=?');$q->execute([$id]);
-            if((int)$q->fetchColumn()>0)jsonResponse(['success'=>false,'error'=>'Нельзя удалить группу с записями учеников.'],409);
+            $booked=(int)$q->fetchColumn();
+            $q=db()->prepare('SELECT legacy_booked_count FROM group_slots WHERE id=? AND course_id=?');$q->execute([$id,$courseId]);
+            $legacy=$q->fetchColumn();$booked=max($booked,$legacy===false?0:(int)$legacy);
+            if($booked>0)jsonResponse(['success'=>false,'error'=>'Нельзя удалить группу с записями учеников.'],409);
             db()->prepare('DELETE FROM group_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
             audit((string)$teacher['account_id'],'teacher.group_slot_deleted','group_slot',$id);jsonResponse(['success'=>true]);
         }
