@@ -2,6 +2,7 @@
 const teacherAdminBaseLoadTab = window.loadTab;
 
 window.loadTab = async function () {
+  if (activeTab === "admin") { await teacherRenderAdmin(); return; }
   if (activeTab === "orders") {
     document.getElementById("section-title").textContent = "Заказы учеников";
     const root = document.getElementById("content");
@@ -151,4 +152,130 @@ window.teacherChangeOrder = async function (id, current) {
   if (status === null) return;
   try { await api("teacher_update_order", {course: course(), orderId: id, status}); await loadTab(); }
   catch (e) { alert(e.message); }
+};
+
+
+window.showAdminCredential = function (title, login, password) {
+  const target = document.getElementById("admin-result");
+  if (!target) return;
+  const box = document.createElement("div");
+  box.className = "credential-note";
+  const heading = document.createElement("strong");
+  heading.textContent = title + " — сохраните данные сейчас";
+  const loginLine = document.createElement("p");
+  loginLine.textContent = "Логин: " + login;
+  const pass = document.createElement("code");
+  pass.textContent = password;
+  const hint = document.createElement("p");
+  hint.className = "admin-hint";
+  hint.textContent = "Это временный пароль. При первом входе система попросит заменить его. Повторно показать этот пароль будет невозможно.";
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = "Скопировать пароль";
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(password); copy.textContent = "Скопировано"; }
+    catch (_) { const range = document.createRange(); range.selectNodeContents(pass); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); copy.textContent = "Выделите пароль и скопируйте"; }
+  });
+  box.append(heading, loginLine, pass, hint, copy);
+  target.replaceChildren(box);
+};
+
+window.teacherRenderAdmin = async function () {
+  const root = document.getElementById("content");
+  document.getElementById("section-title").textContent = "Администрирование Subtext";
+  root.innerHTML = '<div class="empty">Загружаем управление…</div>';
+  try {
+    const data = await api("teacher_admin_get_overview");
+    const courseChecks = (name) => data.courses.map(c =>
+      '<label><input type="checkbox" name="' + name + '" value="' + esc(c.code) + '"> ' + esc(c.name) + '</label>'
+    ).join("");
+    const studentOptions = data.students.map(s =>
+      '<option value="' + esc(s.id) + '">' + esc(s.display_name) + ' · ID ' + esc(s.legacy_id) + '</option>'
+    ).join("");
+    const courseOptions = data.courses.map(c =>
+      '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>'
+    ).join("");
+    const students = data.students.map(s =>
+      '<div class="admin-list-item"><strong>' + esc(s.display_name) + '</strong> <span class="status">' + esc(s.legacy_id) + '</span><div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + (Number(s.is_active) ? "" : " · отключён") + '</div></div>'
+    ).join("");
+    const teachers = data.teachers.map(t =>
+      '<div class="admin-list-item"><strong>' + esc(t.display_name) + '</strong> <span class="status">' + esc(t.role) + '</span><div class="admin-hint">Логин: ' + esc(t.legacy_login || "—") + ' · ' + esc(t.courses || "Нет назначенных предметов") + (Number(t.is_active) ? "" : " · отключён") + '</div></div>'
+    ).join("");
+    root.innerHTML = `
+      <div id="admin-result"></div>
+      <div class="admin-grid">
+        <section class="admin-section">
+          <h3>Новый предмет</h3>
+          <p class="admin-hint">Добавляй сюда предметы, которых пока нет в списке. После создания они появятся в кабинетах и при назначении ученикам.</p>
+          <form id="admin-course-form" class="admin-form">
+            <label>Системный код (например, chemistry2)</label><input name="code" required pattern="[a-z][a-z0-9_-]{1,63}" placeholder="chemistry2">
+            <label>Название для кабинета</label><input name="name" required maxlength="120" placeholder="Химия — дополнительный курс">
+            <button type="submit">Создать предмет</button>
+          </form>
+        </section>
+        <section class="admin-section">
+          <h3>Добавить ученика</h3>
+          <p class="admin-hint">Ученик получит логин по своему ID и временный пароль. При первом входе он задаст собственный пароль.</p>
+          <form id="admin-student-form" class="admin-form">
+            <label>ID ученика (будет логином)</label><input name="legacyId" required maxlength="100" placeholder="Например, 1042">
+            <label>Имя ученика</label><input name="displayName" required maxlength="190" placeholder="Имя Фамилия">
+            <label>Предметы</label><div class="course-checks">${courseChecks("studentCourse") || '<span class="admin-hint">Сначала добавьте предмет.</span>'}</div>
+            <button type="submit" ${data.courses.length ? "" : "disabled"}>Создать ученика</button>
+          </form>
+        </section>
+        <section class="admin-section">
+          <h3>Назначить предмет существующему ученику</h3>
+          <form id="admin-enrol-form" class="admin-form">
+            <label>Ученик</label><select name="studentId" required>${studentOptions}</select>
+            <label>Предмет</label><select name="courseCode" required>${courseOptions}</select>
+            <button type="submit" ${data.students.length && data.courses.length ? "" : "disabled"}>Назначить предмет</button>
+          </form>
+          <p class="admin-hint">Повторное назначение не создаёт дубликат связи.</p>
+        </section>
+        <section class="admin-section">
+          <h3>Создать преподавателя</h3>
+          <p class="admin-hint">Логин можно сделать удобным: имя, фамилия или рабочий email. Временный пароль будет показан один раз.</p>
+          <form id="admin-teacher-form" class="admin-form">
+            <label>Логин</label><input name="login" required maxlength="190" placeholder="teacher.name">
+            <label>Имя преподавателя</label><input name="displayName" required maxlength="190" placeholder="Имя Фамилия">
+            <label>Уровень доступа</label><select name="role"><option value="teacher">Преподаватель</option>${window.teacherAccountType === "owner" ? '<option value="admin">Администратор</option>' : ""}</select>
+            <label>Предметы преподавателя</label><div class="course-checks">${courseChecks("teacherCourse")}</div>
+            <button type="submit">Создать аккаунт</button>
+          </form>
+        </section>
+      </div>
+      <section class="admin-section"><h3>Предметы в системе</h3><div class="admin-list">${data.courses.map(c => '<div class="admin-list-item"><strong>' + esc(c.name) + '</strong> <span class="status">' + esc(c.code) + '</span></div>').join("") || '<p class="admin-hint">Пока нет предметов.</p>'}</div></section>
+      <div class="admin-grid">
+        <section class="admin-section"><h3>Ученики (${data.students.length})</h3><div class="admin-list">${students || '<p class="admin-hint">Учеников пока нет.</p>'}</div></section>
+        <section class="admin-section"><h3>Преподаватели (${data.teachers.length})</h3><div class="admin-list">${teachers || '<p class="admin-hint">Аккаунты преподавателей ещё не созданы.</p>'}</div></section>
+      </div>`;
+    document.getElementById("admin-course-form").addEventListener("submit", async e => {
+      e.preventDefault(); const f = new FormData(e.currentTarget);
+      try { await api("teacher_admin_create_course", {code:f.get("code"),name:f.get("name")}); await teacherRenderAdmin(); }
+      catch (error) { alert(error.message); }
+    });
+    document.getElementById("admin-student-form").addEventListener("submit", async e => {
+      e.preventDefault(); const f = new FormData(e.currentTarget);
+      const courseCodes = [...e.currentTarget.querySelectorAll('input[name="studentCourse"]:checked')].map(x=>x.value);
+      try {
+        const result = await api("teacher_admin_create_student", {legacyId:f.get("legacyId"),displayName:f.get("displayName"),courseCodes});
+        await teacherRenderAdmin(); showAdminCredential("Аккаунт ученика создан", result.student.legacyId, result.temporaryPassword);
+      } catch (error) { alert(error.message); }
+    });
+    document.getElementById("admin-enrol-form").addEventListener("submit", async e => {
+      e.preventDefault(); const f = new FormData(e.currentTarget);
+      try { await api("teacher_admin_enroll_student", {studentId:f.get("studentId"),courseCode:f.get("courseCode")}); await teacherRenderAdmin(); }
+      catch (error) { alert(error.message); }
+    });
+    document.getElementById("admin-teacher-form").addEventListener("submit", async e => {
+      e.preventDefault(); const f = new FormData(e.currentTarget);
+      const courseCodes = [...e.currentTarget.querySelectorAll('input[name="teacherCourse"]:checked')].map(x=>x.value);
+      try {
+        const result = await api("teacher_admin_create_teacher", {login:f.get("login"),displayName:f.get("displayName"),role:f.get("role"),courseCodes});
+        await teacherRenderAdmin(); showAdminCredential("Аккаунт преподавателя создан", result.teacher.login, result.temporaryPassword);
+      } catch (error) { alert(error.message); }
+    });
+  } catch (error) {
+    root.innerHTML = '<p class="error">' + esc(error.message) + '</p>';
+  }
 };
