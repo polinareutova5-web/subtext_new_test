@@ -173,10 +173,10 @@ function importCourseRow(PDO $pdo,string $sheet,array $p,int $row,string $defaul
     if($sheet==='Группы'){
         $legacy=trim((string)val($p,['id'],0,'group:'.$row));if($legacy==='')$legacy='group:'.$row;
         $starts=dateTimeValue(val($p,['date','Дата'],1,''),val($p,['time','Время'],2,''));if(!$starts)return;
-        $title=(string)val($p,['title','название'],3,'Групповое занятие');$capacity=max(1,(int)val($p,['capacity'],4,1));
-        $ids=listValues(val($p,['userIds','user_ids'],6,''));$status=count($ids)>=$capacity?'full':'open';
-        $pdo->prepare('INSERT INTO group_slots(id,course_id,legacy_id,starts_at,title,capacity,status) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),title=VALUES(title),capacity=VALUES(capacity),status=VALUES(status)')
-            ->execute([uuid(),$cid,$legacy,$starts,$title,$capacity,$status]);
+        $title=(string)val($p,['title','название'],3,'Групповое занятие');$capacity=max(1,(int)val($p,['capacity'],4,1));$legacyCount=max(0,(int)val($p,['bookedCount','booked_count'],5,0));
+        $ids=listValues(val($p,['userIds','user_ids'],6,''));$legacyCount=max($legacyCount,count($ids));$status=$legacyCount>=$capacity?'full':'open';
+        $pdo->prepare('INSERT INTO group_slots(id,course_id,legacy_id,starts_at,title,capacity,legacy_booked_count,status) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE starts_at=VALUES(starts_at),title=VALUES(title),capacity=VALUES(capacity),legacy_booked_count=VALUES(legacy_booked_count),status=VALUES(status)')
+            ->execute([uuid(),$cid,$legacy,$starts,$title,$capacity,$legacyCount,$status]);
         $q=$pdo->prepare('SELECT id FROM group_slots WHERE course_id=? AND legacy_id=?');$q->execute([$cid,$legacy]);$gid=(string)$q->fetchColumn();
         foreach($ids as $legacyStudent){$sid=studentId($pdo,$legacyStudent);if($sid)$pdo->prepare('INSERT IGNORE INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$gid,$sid]);}
         return;
