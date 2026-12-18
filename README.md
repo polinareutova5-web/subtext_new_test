@@ -332,3 +332,14 @@ function getAchievementsForUser(course, userId) {
 ## Migration status
 
 The sections above describe the legacy Google Sheets / Apps Script workflow. The current selected migration target is REG.RU + PHP + MySQL. See backend/README.md and docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md for the active plan and staging implementation. The production student frontend is intentionally not switched yet.
+
+
+## PHP/MySQL migration work
+
+The selected target is PHP + MySQL on REG.RU. The isolated student staging copy lives in `backend/public/student/`; the root student pages remain unchanged until a tested cutover.
+
+- [Migration architecture and staged plan](docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md)
+- [Legacy workbook data inventory](docs/LEGACY_DATA_INVENTORY_2026-12-18.md)
+- [Student cabinet feature-parity checklist](docs/STUDENT_CABINET_PARITY_CHECKLIST.md)
+- [PHP backend setup, import and test instructions](backend/README.md)
+- [Student staging copy notes](backend/public/student/README.md)
