@@ -38,3 +38,16 @@ Do not use the production database for the first import. Do not disable the old 
 ## What this repository cannot do automatically
 
 The repository connection can update source code and run CI, but it cannot sign in to the REG.RU hosting panel or create a hosting database. No real database, hosting files or DNS have been changed. When the code is ready, I will give you the exact values/fields to enter in the panel; do not send passwords or private hosting credentials in chat.
+
+
+## Historical contest entries
+
+If the old contest sheet contains existing wishes, export it to a private CSV with columns `signature,wish,lesson,treeType,date,x,y`. Run the dry-run importer before applying:
+
+`php backend/bin/import_winter_contest_csv.php /private/winter-wishes.csv`
+
+Then, after reviewing the counts:
+
+`php backend/bin/import_winter_contest_csv.php /private/winter-wishes.csv --apply`
+
+This assumes the legacy form required consent for every saved entry. Do not put the CSV in the public directory.
