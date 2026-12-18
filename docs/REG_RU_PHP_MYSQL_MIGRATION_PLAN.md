@@ -1,0 +1,183 @@
+# Subtext: migration to PHP + MySQL on REG.RU
+
+Status: architecture and source audit; no production cutover.
+Target selected by the project owner: PHP REST API + MySQL on REG.RU.
+The current production website and Google Apps Script deployment must remain untouched until parity and acceptance tests pass.
+
+## 1. Repository findings (main)
+
+- The student login page (`index.html`) currently targets a Supabase Edge Function and contains placeholder project configuration. It is not a deployable production configuration.
+- The student cabinet (`subtext.js`) currently calls the Supabase `student-api`, refreshes Supabase sessions, and sends authenticated write requests.
+- The teacher cabinet (`teacher.html`, `teacher-login.html`) still calls Google Apps Script.
+- The legacy Apps Script source is present as `222.js`. It contains both student actions and teacher spreadsheet-management actions.
+- The repository contains Supabase migrations 001–008 and two Edge Functions. These are useful as a record of the existing data model and business rules, but they are not the selected target architecture and must not be applied as a substitute for the REG.RU MySQL implementation.
+- `supabase-client-config.js` contains placeholders. The current student Supabase path therefore cannot be treated as production-ready.
+- Existing documentation records a staging dry-run of 752 non-empty rows across the explicitly allowed workbook sheets. Those counts are source/staging counts, not proof of import into a live database.
+
+## 2. Existing feature surface to preserve
+
+### Student cabinet
+- Student sign-in and session handling.
+- Student profile, avatar, course list, lesson balance and coins.
+- Per-course progress, level and school rank.
+- Lessons and student-specific lesson assignments.
+- Course materials and filters.
+- Individual slot calendar and booking.
+- Group slots and capacity-limited booking.
+- Homework submission, attachment metadata and homework history.
+- Notifications and per-student read state.
+- Support conversation.
+- Shop catalogue, purchase/order creation and achievements.
+
+### Teacher cabinet
+- Teacher sign-in, role/access checks and logout.
+- Select data source/type and course.
+- List available sheets and load sheet data.
+- Edit cells and save batches of changes.
+- Add/delete rows and columns.
+- Teacher-facing student data, homework and support queues.
+- Schedule/slot, group, lesson, material, shop, achievement and order management, to the extent currently exposed by the Apps Script workbook operations.
+
+### Platform and owner data
+- Teacher profiles, roles and subject permissions.
+- Student-to-teacher-to-course relationships.
+- Private student leads/CRM.
+- Accounting/financial information, if the owner confirms it is in scope for the new platform.
+- Notifications and operational records.
+
+## 3. Security and data-integrity requirements
+
+1. Never migrate plaintext teacher passwords from the `Доступ` sheet. Create new password hashes and require password resets/invitations.
+2. Do not place database credentials, application secrets, or privileged API keys in browser JavaScript or the Git repository.
+3. Do not accept a student ID alone as authorization for private student data or write actions. Every request must be authenticated and scoped to the authenticated account.
+4. Enforce roles and teacher/student/course ownership on the PHP server for every endpoint. Hiding controls in HTML is not authorization.
+5. Use prepared SQL statements, CSRF protection where cookie sessions are used, secure HttpOnly/SameSite cookies, rate limits for login, and server-side validation.
+6. Store uploaded homework files outside executable web directories; validate size/type and generate non-guessable names. Keep access private and serve downloads through authorization checks.
+7. Booking and purchases must be transactional. A slot/group capacity check and reservation must happen atomically to prevent double booking or overselling.
+8. Keep audit information for sensitive teacher edits, role changes, bookings, purchases, and financial records.
+9. Keep the CRM and accounting domains private and separate from student-facing API responses.
+10. Do not place real student records, passwords, tokens, or database dumps in Git.
+
+## 4. Proposed target architecture
+
+- Existing HTML/CSS/JS pages remain the presentation layer initially.
+- A same-origin PHP REST API handles authentication, authorization, validation, and business logic.
+- MySQL is the single source of truth.
+- PHP configuration and secrets live outside the public document root or in hosting-provided environment configuration.
+- Database access uses PDO with prepared statements and explicit transactions.
+- API responses preserve the existing student-cabinet contract where practical, so the visual interface requires the smallest safe change.
+- Teacher pages will be moved from direct Apps Script calls to authenticated PHP endpoints. The spreadsheet-grid UI can remain while its data adapter is replaced.
+- Google Sheets/Apps Script remains a read-only/rollback reference during staged migration, then is retired only after sign-off.
+
+Suggested project layout (to be confirmed against the actual REG.RU hosting plan and document root):
+
+```text
+public/
+  index.html
+  lk.html
+  teacher-login.html
+  teacher.html
+  assets/
+  api/                 # public PHP front controller / routes only
+app/
+  Config/
+  Controllers/
+  Middleware/
+  Services/
+  Repositories/
+  Validation/
+  Security/
+database/
+  migrations/
+  seeds/
+storage/
+  homework/            # outside public web root
+  logs/
+tests/
+```
+
+## 5. Data model to design for MySQL
+
+The schema should be normalized and support multiple teachers and multiple subjects per student. Candidate entities:
+
+- `users` / role-specific profiles (or separate `student_profiles` and `teacher_profiles`)
+- `course_catalog`, `course_aliases`, `teacher_courses`
+- `teacher_students`, `enrollments`
+- `course_progress`
+- `lessons`, `lesson_assignments`, `materials`
+- `individual_slots`, `group_slots`, `group_bookings`, `schedule_entries`
+- `homework_submissions`, `homework_files`
+- `shop_items`, `shop_orders`, `achievements`, `student_achievements`
+- `notifications`, `notification_recipients`, `support_messages`
+- `student_leads`
+- `audit_log`
+
+The final schema must be derived from the actual workbook columns and the Apps Script behavior, not copied mechanically from PostgreSQL migrations. MySQL data types, indexes, foreign keys, unique constraints, transaction boundaries, and authorization rules must be reviewed explicitly.
+
+## 6. Data migration rules already identified
+
+- Preserve original student IDs as legacy identifiers and enforce uniqueness.
+- Normalize course aliases consistently; map `español` to the canonical Spanish course key.
+- Support the misspelled English lesson assignment header `ssigned_ids` as well as `assigned_ids` during import.
+- Convert comma-separated lesson assignment and achievement student IDs into relation rows.
+- Convert the legacy free-slot status to the target available status through an explicit mapping.
+- Preserve the Google Form homework archive as historical data and deduplicate before combining it with current homework submissions.
+- Preserve legacy schedule text and lesson links until their meaning is mapped to normalized schedule records.
+- Do not infer teacher ownership when multiple teachers can teach the same subject. Require an explicit approved student/teacher/course mapping.
+- Exclude plaintext credentials from import. Keep CRM and accounting data in private, separately permissioned tables only if explicitly in scope.
+
+## 7. Staged delivery and acceptance gates
+
+### Phase A — complete source inventory
+- Trace every student and teacher UI action to its current API/Apps Script handler.
+- Record request parameters, response shapes, source sheets/columns, permissions, and side effects.
+- Identify all external services and file-storage dependencies.
+- Reconcile repository files with the current hosted site and deployed Apps Script version.
+
+Gate: no feature is marked covered until its current behavior and data source are documented.
+
+### Phase B — REG.RU environment verification
+- Confirm hosting plan, PHP version, MySQL version/availability, database limits, HTTPS, document root, cron availability, and upload limits.
+- Confirm whether the account supports environment variables or protected configuration files outside the web root.
+
+Gate: deployable structure matches the actual hosting environment; no credentials are committed.
+
+### Phase C — schema and import tooling
+- Create versioned MySQL migrations and a repeatable, dry-run-capable importer.
+- Import to staging first; produce row counts, rejected-row reports, duplicate reports, and relationship-integrity checks.
+- Resolve teacher/student/course ownership before final enrollment creation.
+
+Gate: source, staged, and normalized counts reconcile, with every exception explained.
+
+### Phase D — PHP API and authentication
+- Implement authentication, sessions, role middleware, student/teacher scoping, validation, and audit logging.
+- Implement endpoints in feature groups while preserving existing response contracts.
+- Add transactional booking and purchase operations.
+
+Gate: automated tests cover authorization boundaries and concurrent booking/purchase cases.
+
+### Phase E — interface adapters and parity
+- Replace the student Supabase adapter with the PHP API only in the migration copy after backend tests pass.
+- Replace teacher Apps Script calls with PHP endpoints.
+- Test all features against imported staging data and representative student/teacher accounts.
+
+Gate: student and teacher feature parity checklist passes; no new student write is stranded where the teacher cannot see it.
+
+### Phase F — controlled launch and rollback
+- Back up existing site and data.
+- Pilot with test accounts, then a small approved group.
+- Compare reads and writes during the pilot.
+- Keep the old Apps Script deployment available for rollback until acceptance.
+- Switch production only with explicit owner approval after test evidence is reviewed.
+
+## 8. Immediate blockers / information needed later
+
+- Exact REG.RU hosting plan and available PHP/MySQL versions are not yet confirmed.
+- Current live hosting files and deployed Apps Script version must be compared with this repository; repository contents alone do not prove they are identical.
+- The teacher-to-student-to-course ownership map needs approval where subjects overlap.
+- The intended scope of CRM and accounting migration needs confirmation before importing those private datasets.
+- No MySQL database has been provisioned or populated by this repository work.
+
+## 9. Current safety boundary
+
+No production URL, DNS, hosting files, Apps Script deployment, live database, or student records have been changed by this plan. Do not deploy the current placeholder Supabase student configuration as a production replacement. The next implementation step is to finish the endpoint/field-level inventory, then create the MySQL schema and PHP API against a staging environment.
