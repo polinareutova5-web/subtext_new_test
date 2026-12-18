@@ -63,8 +63,9 @@ Incorrect IDs and passwords receive the same error message.
 
 - Student profile rows must be imported before passwords can be provisioned.
 - Provision each student with an individual temporary password and deliver it
-  through a private channel. Require students to change temporary passwords
-  after the first successful sign-in before the system is opened to everyone.
+  through a private channel. The current function supports owner-issued password
+  resets; a forced first-login password-change screen still needs to be added
+  to the student frontend before rollout.
 - Add rate limiting / abuse monitoring at the API or hosting layer before
   public launch. Supabase Auth's own rate limits also apply.
 - The existing Apps Script student API still trusts a raw ID. Do not consider
