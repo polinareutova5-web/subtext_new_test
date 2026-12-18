@@ -1,2 +1,5 @@
 [functions.student-auth]
 verify_jwt = false
+
+[functions.student-api]
+verify_jwt = false
