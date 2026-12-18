@@ -64,3 +64,6 @@ The replacement API must preserve the existing response shape consumed by `subte
 - No Supabase project credentials have been added.
 - No student authentication flow has been selected or deployed.
 - No production front-end traffic has been switched.
+
+
+> Historical Supabase design. Superseded by docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md and backend/README.md. The current MySQL model uses student_courses and course-scoped content, while teacher_courses stores teacher permissions separately. No student-to-teacher ownership is guessed.
