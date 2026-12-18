@@ -23,6 +23,7 @@ for name in ("index.html", "lk.html"):
 
 original_js = (ROOT / "subtext.js").read_text(encoding="utf-8")
 staged_js = (STAGING / "subtext.js").read_text(encoding="utf-8")
+staged_js = staged_js.replace("// PHP API supplies normalized schedule rows; prefer them over the", "// New Supabase API supplies normalized schedule rows; prefer them over the")
 marker = "function escapeHtml"
 load_marker = "// ================= LOAD DATA ================="
 cabinet_marker = "async function loadCabinet()"
