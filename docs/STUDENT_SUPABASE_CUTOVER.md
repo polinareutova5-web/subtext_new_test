@@ -21,6 +21,7 @@ Apply migrations in numerical order:
 005_student_write_hardening.sql
 006_student_shop_and_storage.sql
 007_student_first_login_password.sql
+008_student_auth_rate_limit.sql
 ```
 
 Do not run the importer against production until the teacher/student/course ownership map is approved and a staging dry-run has been reviewed.
@@ -62,7 +63,7 @@ The `student-auth` function supports the server-side `set_password` action. It r
 supabase secrets set STUDENT_PASSWORD_ADMIN_TOKEN=YOUR_LONG_RANDOM_SECRET
 ```
 
-A provisioned password is treated as temporary. The student must change it on first login. The database flag is checked by `student-api`, so hiding the password form in the browser is not the only enforcement.
+A provisioned password is treated as temporary. The student must change it on first login. The database flag is checked by `student-api`, so hiding the password form in the browser is not the only enforcement. Login attempts are rate-limited by a database-backed counter using a hash of the IP + student ID, with an eight-attempt window and a 15-minute cooldown.
 
 Do not commit a list of student passwords or the admin token. Passwords should be delivered to students privately.
 
@@ -90,7 +91,7 @@ The dashboard response is shaped to match the existing `subtext.js` expectations
 ## Safe rollout checklist
 
 - [ ] Set the real project URL and public key in `supabase-client-config.js`.
-- [ ] Apply migrations 001–007 to the intended Supabase project.
+- [ ] Apply migrations 001–008 to the intended Supabase project.
 - [ ] Deploy both Edge Functions and configure secrets.
 - [ ] Import and verify student profiles and enrolments.
 - [ ] Provision temporary passwords privately.
