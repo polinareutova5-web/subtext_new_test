@@ -181,3 +181,21 @@ Gate: student and teacher feature parity checklist passes; no new student write 
 ## 9. Current safety boundary
 
 No production URL, DNS, hosting files, Apps Script deployment, live database, or student records have been changed by this plan. Do not deploy the current placeholder Supabase student configuration as a production replacement. The next implementation step is to finish the endpoint/field-level inventory, then create the MySQL schema and PHP API against a staging environment.
+
+
+## 10. Additional legacy authorization findings (source review)
+
+The Apps Script source `222.js` exposes several migration-critical behaviors that must not be copied as-is:
+
+- `teacherLogin` compares the submitted password directly with the plaintext value in the `Доступ` sheet.
+- The returned teacher token is only a Base64-encoded login plus timestamp; it is not a signed, expiring session credential.
+- Teacher spreadsheet operations accept an `access` value supplied by the browser. The restricted-sheet check trusts that value, including `full`. The PHP replacement must resolve role and permissions from the authenticated server-side session/database, never from a request parameter.
+- The teacher login page sends the password in a GET query string. This can expose credentials in browser history, proxy/server logs, and monitoring systems. The replacement must use POST over HTTPS and must never log passwords.
+- Legacy student routes resolve a student using the supplied `userId`; the replacement must derive the student identity from the authenticated session, not trust a caller-supplied ID.
+- Legacy shop purchase deducts coins and appends an order as separate spreadsheet operations. The MySQL implementation must update the balance and create the order in one transaction, with row locking or an equivalent concurrency-safe check.
+- Legacy individual/group booking uses a script-wide lock. In MySQL, use transactions and row-level locking/unique constraints so simultaneous requests cannot book one slot twice or exceed group capacity.
+- Notification read state has per-user behavior for broadcast notifications. Preserve a recipient-level read record rather than turning a broadcast into one global read flag.
+- Homework uploads currently accept PDF, DOC/DOCX, PPT/PPTX, JPG/PNG and cap files at 10 MiB. Preserve or intentionally revise this contract; validate actual file content server-side, not only filename extension.
+- Teacher grid editing permits row/column insertion/deletion and arbitrary cell updates. The PHP API must whitelist editable tables/columns and validate row/column targets; never translate arbitrary browser-provided table or column names directly into SQL identifiers.
+
+These are findings from static source inspection, not a live exploit test. They are treated as design constraints for the replacement API.
