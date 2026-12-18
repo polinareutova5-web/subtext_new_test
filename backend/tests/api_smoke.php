@@ -13,6 +13,9 @@ db()->prepare('INSERT INTO student_profiles(id,legacy_id,display_name,coins,is_a
     ->execute([$secondStudentId,'student-2','Other Synthetic Student']);
 db()->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active")')
     ->execute([uuid(),$secondStudentId,$courseId]);
+$prebookedGroup=db()->prepare('SELECT id FROM group_slots WHERE course_id=? LIMIT 1');$prebookedGroup->execute([$courseId]);$prebookedGroupId=(string)$prebookedGroup->fetchColumn();
+db()->prepare('DELETE FROM group_bookings WHERE group_slot_id=?')->execute([$prebookedGroupId]);
+db()->prepare('INSERT INTO group_bookings(group_slot_id,student_id) VALUES(?,?)')->execute([$prebookedGroupId,$secondStudentId]);
 
 function apiRequest(string $path,string $method='GET',?array $body=null,array $cookies=[],?string $csrf=null): array {
     $url='http://127.0.0.1:8080/api/index.php'.$path;
@@ -70,7 +73,7 @@ assertApi($book['status']===200 && ($book['data']['success']??false),'Individual
 
 $groupQ=db()->prepare('SELECT id FROM group_slots WHERE course_id=? LIMIT 1');$groupQ->execute([$courseId]);$groupId=(string)$groupQ->fetchColumn();
 $group=apiRequest('', 'POST',['action'=>'book_group_slot','slotId'=>$groupId],$cookies,$cookies['subtext_csrf']);
-assertApi($group['status']===200 && ($group['data']['success']??false),'Group slot booking failed.');
+assertApi($group['status']===200 && ($group['data']['success']??false),'Group slot booking failed: HTTP '.$group['status'].' '.json_encode($group['data']));
 $groupAgain=apiRequest('', 'POST',['action'=>'book_group_slot','slotId'=>$groupId],$cookies,$cookies['subtext_csrf']);
 assertApi($groupAgain['status']===409,'Duplicate group booking must be rejected.');
 
