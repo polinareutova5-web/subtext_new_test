@@ -14,4 +14,6 @@ return [
     'DB_PASSWORD' => 'your_database_password',
     'SESSION_TTL_HOURS' => '720',
     'HOMEWORK_STORAGE_PATH' => '/absolute/private/path/subtext-homework',
+    'SUPPORT_EMAIL_TO' => 'subtextschool@gmail.com',
+    'SUPPORT_EMAIL_FROM' => 'no-reply@your-domain.example',
 ];
