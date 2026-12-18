@@ -129,6 +129,8 @@ jobs:
             sleep 1
           done
           APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php backend/tests/api_smoke.php /tmp/subtext-ci-reset.csv
+          php backend/tests/teacher_smoke.php
+          php backend/tests/contest_smoke.php
           kill "$SERVER_PID"
           rm -f /tmp/subtext-ci-passwords.csv /tmp/subtext-ci-reset.csv
       - name: Check required migration tables
