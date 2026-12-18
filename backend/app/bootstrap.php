@@ -66,12 +66,9 @@ final class MysqliStatement {
         if(!array_key_exists($this->cursor,$this->rows))return false;
         return $this->rows[$this->cursor++];
     }
-    public function fetchAll(?int $mode=null): array {
+    public function fetchAll(): array {
         $rows=[];
-        while(($row=$this->fetch())!==false){
-            if($mode!==null && class_exists(PDO::class) && $mode===PDO::FETCH_COLUMN)$rows[]=array_values($row)[0]??null;
-            else $rows[]=$row;
-        }
+        while(($row=$this->fetch())!==false)$rows[]=$row;
         return $rows;
     }
     public function fetchColumn(int $column=0): mixed {
