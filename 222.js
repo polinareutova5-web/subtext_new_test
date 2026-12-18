@@ -608,11 +608,47 @@ function getSupport(userId) {
 }
 
 function sendSupport(userId, text) {
-  if (!String(text).trim()) return error('Пустой вопрос');
+  const message = String(text || '').trim();
+  if (!message) return error('Пустой вопрос');
+
   const sheet = SpreadsheetApp.openById(USERS_SHEET_ID).getSheetByName('Поддержка');
   if (!sheet) return error('Лист "Поддержка" не найден');
-  sheet.appendRow([new Date(), userId, text, '']);
-  return json({ success: true });
+
+  const createdAt = new Date();
+  // Save the support request first. Email delivery must never lose the student's message.
+  sheet.appendRow([createdAt, userId, message, '']);
+
+  let emailSent = false;
+  let emailError = '';
+  try {
+    MailApp.sendEmail({
+      to: 'subtextschool@gmail.com',
+      subject: 'Новое обращение в техподдержку Subtext · ученик ' + String(userId),
+      body: [
+        'Новое сообщение в техподдержку Subtext.',
+        '',
+        'ID ученика: ' + String(userId),
+        'Дата и время: ' + Utilities.formatDate(createdAt, Session.getScriptTimeZone(), 'dd.MM.yyyy HH:mm:ss'),
+        '',
+        'Сообщение:',
+        message,
+        '',
+        'Ответьте ученику через привычную систему техподдержки в Subtext.'
+      ].join('\\n'),
+      name: 'Subtext — техподдержка'
+    });
+    emailSent = true;
+  } catch (err) {
+    // The spreadsheet remains the source of truth; an email failure must not
+    // make the student resend a message that has already been stored.
+    emailError = String(err && err.message ? err.message : err);
+    console.error('Support email notification failed: ' + emailError);
+  }
+
+  return json({
+    success: true,
+    emailNotification: emailSent ? 'sent' : 'failed'
+  });
 }
 
 function updateUserCoins(userId, newCoins) {
