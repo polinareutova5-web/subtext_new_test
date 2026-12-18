@@ -102,3 +102,7 @@ Do not commit the private JSONL export or the temporary-password CSV. Keep them 
 ## Automated verification
 
 The GitHub Actions workflow is pinned to PHP 8.2.36 and MySQL 8.0.25. It applies the full schema to a disposable database, exercises the mysqli adapter, runs the workbook-exporter tests, imports a synthetic workbook fixture, provisions a temporary student password, and exercises the student API through a local PHP server. The API smoke test covers first-login password change, session/CSRF enforcement, server-derived student identity, profile/progress, lesson/material/shop/achievement data, individual and group bookings, duplicate-booking rejection, purchase balance updates, homework submission, support history, notification read state and logout. It does not use real student records.
+
+For a lost student password, an operator can issue a new one-time credential from the CLI:
+`php backend/bin/reset_student_password.php <student-legacy-id> /private/student-reset.csv`
+The command revokes all existing sessions, stores only a password hash, requires a password change on next login, and writes a one-time CSV outside the public web root with restrictive permissions.
