@@ -40,7 +40,13 @@ Deno.serve(async (req) => {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return reply(req, fail("Authentication required", 401), 401);
 
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+  if (!anonKey) return reply(req, fail("Student API is missing its public API key", 503), 503);
   const admin = createClient(supabaseUrl, serviceRole, { auth: { autoRefreshToken: false, persistSession: false } });
+  const userDb = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: `Bearer ${token}` } },
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
   const { data: authData, error: authError } = await admin.auth.getUser(token);
   if (authError || !authData.user) return reply(req, fail("Session expired. Please sign in again.", 401), 401);
 
@@ -178,7 +184,7 @@ Deno.serve(async (req) => {
 
     if (action === "book_slot") {
       const slotId=String(input.slotId||params.get("slotId")||"");
-      const {data,error}=await admin.rpc("student_book_individual_slot",{p_slot_id:slotId});
+      const {data,error}=await userDb.rpc("student_book_individual_slot",{p_slot_id:slotId});
       if(error) return reply(req,fail(error.message,409),409);
       return reply(req,{success:true,...(data||{})});
     }
@@ -196,7 +202,7 @@ Deno.serve(async (req) => {
 
     if (action === "book_group_slot") {
       const slotId=String(input.slotId||params.get("slotId")||"");
-      const {data,error}=await admin.rpc("student_book_group_slot",{p_slot_id:slotId});
+      const {data,error}=await userDb.rpc("student_book_group_slot",{p_slot_id:slotId});
       if(error) return reply(req,fail(error.message,409),409);
       return reply(req,{success:true,...(data||{})});
     }
@@ -231,7 +237,7 @@ Deno.serve(async (req) => {
       const {data:items,error:itemsError}=await admin.from("shop_items").select("id").eq("teacher_id",courseEnrollment.teacher_id).eq("course_id",courseEnrollment.course_id).eq("is_active",true).order("created_at");
       if(itemsError) throw itemsError;
       if(!items?.[itemIndex]) return reply(req,fail("Товар не найден"),404);
-      const {data,error}=await admin.rpc("student_purchase_shop_item",{p_item_id:items[itemIndex].id});
+      const {data,error}=await userDb.rpc("student_purchase_shop_item",{p_item_id:items[itemIndex].id});
       if(error) return reply(req,fail(error.message,409),409);
       return reply(req,{success:true,purchase:data});
     }
