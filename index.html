@@ -562,7 +562,7 @@ async function changeTemporaryPassword() {
         "apikey": SUPABASE_ANON_KEY,
         "Authorization": "Bearer " + sessionStorage.getItem("subtext_access_token")
       },
-      body: JSON.stringify({ action: "change_password", password })
+      body: JSON.stringify({ action: "change_password", id: sessionStorage.getItem("subtext_legacy_id"), password })
     });
     const data = await res.json();
     if (!res.ok || !data.success) throw new Error(data.error || "Не удалось изменить пароль.");
