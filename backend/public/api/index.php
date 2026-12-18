@@ -14,38 +14,27 @@ function issueSession(string $accountId): void {
 }
 
 function throttleLogin(string $login): bool {
-    $pdo = db();
-    $lh = loginHash($login);
-    $ih = clientIpHash();
+    $pdo=db();$lh=loginHash($login);$ih=clientIpHash();
     $pdo->beginTransaction();
-    try {
-        $q = $pdo->prepare('SELECT * FROM auth_rate_limits WHERE login_hash=? AND ip_hash=? FOR UPDATE');
-        $q->execute([$lh, $ih]);
-        $row = $q->fetch();
-        if (!$row) {
-            $pdo->prepare('INSERT INTO auth_rate_limits(login_hash,ip_hash,window_started_at,attempts) VALUES(?,?,UTC_TIMESTAMP(6),1)')
-                ->execute([$lh, $ih]);
-            $allowed = true;
-        } else {
-            $started = strtotime((string)$row['window_started_at']);
-            if ($started < time() - 900) {
-                $pdo->prepare('UPDATE auth_rate_limits SET window_started_at=UTC_TIMESTAMP(6),attempts=1,blocked_until=NULL WHERE login_hash=? AND ip_hash=?')
-                    ->execute([$lh, $ih]);
-                $allowed = true;
-            } else {
-                $attempts = (int)$row['attempts'] + 1;
-                $blocked = $attempts > 8 ? date('Y-m-d H:i:s', time() + 900) : ($row['blocked_until'] ?? null);
-                $pdo->prepare('UPDATE auth_rate_limits SET attempts=?,blocked_until=? WHERE login_hash=? AND ip_hash=?')
-                    ->execute([$attempts, $blocked, $lh, $ih]);
-                $allowed = $attempts <= 8 && (!$blocked || strtotime((string)$blocked) <= time());
-            }
+    try{
+        $pdo->prepare('INSERT IGNORE INTO auth_rate_limits(login_hash,ip_hash,window_started_at,attempts) VALUES(?,?,UTC_TIMESTAMP(6),0)')
+            ->execute([$lh,$ih]);
+        $q=$pdo->prepare('SELECT * FROM auth_rate_limits WHERE login_hash=? AND ip_hash=? FOR UPDATE');
+        $q->execute([$lh,$ih]);$row=$q->fetch();
+        $started=strtotime((string)$row['window_started_at']);
+        if($started<time()-900){
+            $pdo->prepare('UPDATE auth_rate_limits SET window_started_at=UTC_TIMESTAMP(6),attempts=1,blocked_until=NULL WHERE login_hash=? AND ip_hash=?')
+                ->execute([$lh,$ih]);
+            $allowed=true;
+        }else{
+            $attempts=(int)$row['attempts']+1;
+            $blocked=$attempts>8?date('Y-m-d H:i:s',time()+900):($row['blocked_until']??null);
+            $pdo->prepare('UPDATE auth_rate_limits SET attempts=?,blocked_until=? WHERE login_hash=? AND ip_hash=?')
+                ->execute([$attempts,$blocked,$lh,$ih]);
+            $allowed=$attempts<=8&&(!$blocked||strtotime((string)$blocked)<=time());
         }
-        $pdo->commit();
-        return $allowed;
-    } catch (Throwable $e) {
-        $pdo->rollBack();
-        throw $e;
-    }
+        $pdo->commit();return $allowed;
+    }catch(Throwable $e){$pdo->rollBack();throw $e;}
 }
 
 function loginStudent(array $input): never {
@@ -287,6 +276,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
 try {
     $method=$_SERVER['REQUEST_METHOD'] ?? 'GET';
     if($method==='OPTIONS'){http_response_code(204);exit;}
+    if(appConfig()['env']==='production' && (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS']==='off')) jsonResponse(['success'=>false,'error'=>'Для работы кабинета требуется HTTPS.'],400);
     if(!in_array($method,['GET','POST'],true)) jsonResponse(['success'=>false,'error'=>'Метод не поддерживается.'],405);
     $input=$method==='POST'?requestData():[];
     $action=(string)($input['action'] ?? $_GET['action'] ?? 'get_cabinet');
