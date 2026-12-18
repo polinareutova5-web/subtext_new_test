@@ -111,3 +111,26 @@ Before final import:
 - The teacher cabinet remains on Google Apps Script.
 - No live Supabase data has been modified by this work.
 - The two Excel workbooks have only been inspected locally; no credentials or private business sheets were committed.
+
+
+## Student frontend Supabase cutover preparation
+
+After the source audit, the student-facing code was changed on `main`:
+
+- `index.html` now uses ID + password against `student-auth`; the legacy Apps Script URL was removed.
+- First-login temporary password replacement is implemented in the login flow and enforced by `student-api` using `student_profiles.must_change_password`.
+- `subtext.js` now sends authenticated requests to `student-api`, refreshes expired sessions, and uses POST for write actions.
+- `lk.html` loads the public Supabase config before the student application script.
+- `student-api` implements the existing cabinet response shape and student actions for dashboard data, support, notifications, slots, bookings, homework uploads, and shop purchases.
+- Migrations 006–008 add atomic purchases, private homework storage, first-login password enforcement, and database-backed login rate limiting.
+- A static boundary check was added at `scripts/check_student_supabase_cutover.py`.
+
+The teacher pages intentionally retain their existing Apps Script connection.
+
+## Important integration blocker
+
+The teacher cabinet still reads support messages and homework from Google Sheets. New student submissions are now designed to be stored in Supabase. Therefore the old teacher cabinet will not automatically see new support messages or homework submitted through the new student API. Before enabling students on the new frontend, the teacher-side support/homework view must be migrated or a controlled synchronization bridge must be built. This is not solved by the student frontend cutover itself.
+
+## Deployment status
+
+The repository contains the new implementation, but the public Supabase project URL/key are still placeholders in `supabase-client-config.js`. Migrations 001–008 have not been applied to a live project, Edge Functions have not been deployed, and the new frontend has not been runtime-tested against real imported records. No live hosting was switched by these commits.
