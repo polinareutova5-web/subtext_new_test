@@ -193,8 +193,30 @@ function runAction(string $action, array $input, array $student, array $enrollme
     if($action==='send_support') {
         $message=trim((string)($input['text'] ?? ''));
         if($message==='' || mb_strlen($message)>10000)jsonResponse(['success'=>false,'error'=>'Введите сообщение (до 10 000 символов).'],400);
-        $pdo->prepare('INSERT INTO support_messages(id,student_id,question) VALUES(?,?,?)')->execute([uuid(),$studentId,$message]);
-        jsonResponse(['success'=>true]);
+        $messageId=uuid();
+        $pdo->beginTransaction();
+        try{
+            $pdo->prepare('INSERT INTO support_messages(id,student_id,question) VALUES(?,?,?)')->execute([$messageId,$studentId,$message]);
+            if($courseIds){
+                $teachers=$pdo->prepare('SELECT DISTINCT teacher_id FROM teacher_courses WHERE is_active=1 AND course_id IN ('.placeholders(count($courseIds)).')');
+                $teachers->execute($courseIds);
+                $recipient=$pdo->prepare('INSERT IGNORE INTO support_message_recipients(message_id,teacher_id) VALUES(?,?)');
+                foreach($teachers->fetchAll() as $teacher)$recipient->execute([$messageId,$teacher['teacher_id']]);
+            }
+            $pdo->commit();
+        }catch(Throwable $e){$pdo->rollBack();throw $e;}
+        $emailSent=false;
+        if(function_exists('mail')){
+            $to=envValue('SUPPORT_EMAIL_TO','subtextschool@gmail.com');
+            $subject='Новое обращение Subtext · ученик '.$student['legacy_id'];
+            $body="Новое сообщение в техподдержку Subtext.\n\nID ученика: ".$student['legacy_id']."\nИмя: ".$student['display_name']."\nДата: ".gmdate('d.m.Y H:i:s')." UTC\n\nСообщение:\n".$message;
+            $headers=['Content-Type: text/plain; charset=UTF-8'];
+            $from=envValue('SUPPORT_EMAIL_FROM');
+            if($from)$headers[]='From: '.$from;
+            try{$emailSent=mail($to,$subject,$body,implode("\r\n",$headers));}catch(Throwable $e){error_log('Subtext support email failed: '.$e->getMessage());}
+        }
+        audit((string)$student['account_id'],'student.support_sent','support_message',$messageId,['email_sent'=>$emailSent]);
+        jsonResponse(['success'=>true,'emailNotification'=>$emailSent?'sent':'failed']);
     }
     if($action==='get_slots') {
         if(!$courseIds)jsonResponse(['success'=>true,'slots'=>[]]);
