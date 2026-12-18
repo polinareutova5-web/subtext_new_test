@@ -95,6 +95,8 @@ assertApi((int)($buy['data']['purchase']['coins']??-1)===150,'Shop purchase did 
 
 $homework=apiRequest('', 'POST',['action'=>'submit_homework','course'=>'english','lessonNum'=>'1','text'=>'Synthetic homework test'], $cookies,$cookies['subtext_csrf']);
 assertApi($homework['status']===200 && ($homework['data']['success']??false),'Homework submission failed.');
+$history=apiRequest('', 'POST',['action'=>'get_homework_history'],$cookies,$cookies['subtext_csrf']);
+assertApi($history['status']===200 && count($history['data']['homework']??[])>=1,'Homework history request failed.');
 
 $support=apiRequest('', 'POST',['action'=>'send_support','text'=>'Synthetic support request'], $cookies,$cookies['subtext_csrf']);
 assertApi($support['status']===200 && ($support['data']['success']??false),'Support message submission failed.');
