@@ -30,6 +30,7 @@ class ExportLegacyWorkbookTests(unittest.TestCase):
             text = output.getvalue()
             self.assertEqual(count, 1)
             self.assertIn('"_column_4":"avatar-link"', text)
+            self.assertIn('"_columns":["s-1","Student",null,"avatar-link"]', text)
             self.assertNotIn("secret", text)
             self.assertNotIn('"sheet_name":"Доступ"', text)
 
