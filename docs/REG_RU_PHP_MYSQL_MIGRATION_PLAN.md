@@ -281,3 +281,8 @@ The current project specification records the target hosting environment as:
 The backend is being written for PHP 8.2 and uses mysqli (not PDO) to match the confirmed extension set. The MySQL schema targets MySQL 8.0.16+ and is compatible in principle with Percona 8.0.25. DOCX/PPTX archive structures are validated in PHP without requiring an additional hosting extension. No live hosting connection has been made yet.
 
 The protected configuration can be supplied through process environment variables or backend/config.local.php (outside backend/public and ignored by Git). The public document root for the staging copy should be backend/public/. The production document root must not be changed during development.
+
+
+## 16. Calendar timezone/display preservation
+
+Legacy slot and group sheets store date and time as separate spreadsheet values and the current student UI formats those values directly. To avoid shifting a lesson when a browser is in a different timezone, the MySQL schema stores both a normalized sortable starts_at value and the original legacy_date_text / legacy_time_text values. Student API calendar responses return the original display strings. New booking-created schedule entries retain the same display values. This preserves the existing visible date/time while keeping a normalized field for sorting and capacity logic.
