@@ -115,7 +115,8 @@ function currentStudent(bool $allowPasswordChange = false): array {
     if (strlen($token) < 40) jsonResponse(['success' => false, 'error' => 'Требуется войти в аккаунт.'], 401);
     $stmt = db()->prepare(
         'SELECT a.id AS account_id, a.must_change_password, a.account_type, x.csrf_hash, s.id AS student_id,
-                s.legacy_id, s.display_name, s.is_active
+                s.legacy_id, s.display_name, s.avatar_url, s.coins, s.lessons_remaining,
+                s.legacy_lesson_link, s.legacy_schedule_text, s.is_active
          FROM auth_sessions x
          JOIN auth_accounts a ON a.id = x.account_id
          JOIN student_profiles s ON s.id = a.student_id
