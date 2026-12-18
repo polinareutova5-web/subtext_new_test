@@ -265,3 +265,19 @@ The import must materialize notification recipient rows for each targeted studen
 The existing teacher cabinet remains on its current Google Apps Script UI during this phase. However, once student writes move to MySQL, the old teacher UI must still be able to see new homework, bookings, support messages and shop orders and must be able to make the teacher-side updates students expect (homework review/feedback, slot availability, group management, shop/order status, lesson/material/achievement changes).
 
 A production student cutover is blocked until a compatibility bridge is implemented and tested. The bridge may keep the current teacher UI intact while routing its data operations to MySQL, or mirror/synchronize the necessary records with explicit conflict rules. Google Sheets may be used temporarily as a compatibility mirror, but MySQL remains the authoritative source after cutover. No silent one-way divergence is acceptable.
+
+
+## 15. Confirmed REG.RU environment from the project specification
+
+The current project specification records the target hosting environment as:
+
+- PHP 8.2.36
+- Percona Server for MySQL 8.0.25
+- Apache 2.4.37
+- MySQL charset/collation: utf8mb4 / utf8mb4_unicode_ci
+- phpMyAdmin 5.2.1
+- Confirmed PHP extensions: mysqli, curl, mbstring
+
+The backend is being written for PHP 8.2 and uses mysqli (not PDO) to match the confirmed extension set. The MySQL schema targets MySQL 8.0.16+ and is compatible in principle with Percona 8.0.25. The ZIP extension is also required for safe validation of DOCX/PPTX homework files; this must be enabled on the staging PHP runtime. No live hosting connection has been made yet.
+
+The protected configuration can be supplied through process environment variables or backend/config.local.php (outside backend/public and ignored by Git). The public document root for the staging copy should be backend/public/. The production document root must not be changed during development.
