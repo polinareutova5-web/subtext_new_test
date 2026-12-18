@@ -45,11 +45,15 @@ jobs:
           python -m pip install openpyxl
           python -m unittest discover -s scripts -p "test_export_legacy_workbooks_jsonl.py"
       - name: Apply MySQL schema to disposable CI database
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "3306"
+          DB_NAME: subtext_ci
+          DB_USER: root
+          DB_PASSWORD: root
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y mysql-client
-          mysql -h127.0.0.1 -uroot -proot -e "CREATE DATABASE subtext_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-          mysql -h127.0.0.1 -uroot -proot subtext_ci < database/mysql/001_schema.sql
+          php -r '$m=new mysqli(getenv("DB_HOST"),getenv("DB_USER"),getenv("DB_PASSWORD"),"",3306); $m->query("CREATE DATABASE subtext_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
+          php backend/tests/apply_schema.php database/mysql/001_schema.sql
       - name: Test mysqli adapter against CI MySQL
         env:
           APP_KEY: ci-test-secret-key-with-more-than-32-characters
