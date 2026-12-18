@@ -1,5 +1,8 @@
-const API_URL = "https://script.google.com/macros/s/AKfycbx_efJPvuF5ui2xj2hBriI_Z-hh400SKOzbzYUUsGKmgGL8GcLovqAG3CYeaNwMR-Lj/exec";
-let userId = "";
+const SUPABASE_URL = window.SUBTEXT_SUPABASE?.url || "";
+const SUPABASE_ANON_KEY = window.SUBTEXT_SUPABASE?.anonKey || "";
+const API_URL = SUPABASE_URL ? `${SUPABASE_URL}/functions/v1/student-api` : "";
+let accessToken = sessionStorage.getItem("subtext_access_token") || "";
+let userId = sessionStorage.getItem("subtext_legacy_id") || "";
 let username = "";
 let currentCourse = "";
 let cabinetData = null;
@@ -23,6 +26,7 @@ function getCurrentCourse() {
 }
 
 function buildUrl(params) {
+  if (!API_URL) throw new Error("Supabase is not configured");
   const url = new URL(API_URL);
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== null && value !== "") {
@@ -30,6 +34,20 @@ function buildUrl(params) {
     }
   });
   return url.toString();
+}
+
+async function authorizedFetch(url, options = {}) {
+  accessToken = sessionStorage.getItem("subtext_access_token") || accessToken;
+  if (!accessToken) {
+    sessionStorage.clear();
+    window.location.replace("index.html");
+    throw new Error("Сессия завершилась. Войдите снова.");
+  }
+  const headers = new Headers(options.headers || {});
+  headers.set("Authorization", `Bearer ${accessToken}`);
+  headers.set("apikey", SUPABASE_ANON_KEY);
+  if (options.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  return fetch(url, { ...options, headers });
 }
 
 function escapeHtml(value = "") {
@@ -310,7 +328,7 @@ async function loadNotifications({ silent = false } = {}) {
   if (!userId) return;
 
   try {
-    const res = await fetch(buildUrl({ action: "get_notifications", userId }));
+    const res = await authorizedFetch(buildUrl({ action: "get_notifications", userId }));
     const data = await res.json();
 
     // ==== ИСПРАВЛЕНИЕ: получаем массив уведомлений прямо из API ====
@@ -374,7 +392,7 @@ function markNotificationsRead() {
   // Запрос намеренно не ожидается: отметка в readBy сохраняется в таблицу,
   // но недоступность необязательного action не может задержать кабинет или
   // помешать ученику открыть уведомления.
-  fetch(buildUrl({ action: "mark_notifications_read", userId }), { keepalive: true })
+  authorizedFetch(buildUrl({ action: "mark_notifications_read", userId }), { keepalive: true })
     .then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     })
@@ -811,15 +829,16 @@ function renderCourseTabs() {
 async function loadData() {
   const loadingEl = document.getElementById("loading");
   try {
-    const params = new URLSearchParams(window.location.search);
-    userId = params.get("id") || params.get("userId") || "";
-    if (!userId) {
-      setText("loading", "❌ Не указан ID");
+    userId = sessionStorage.getItem("subtext_legacy_id") || "";
+    accessToken = sessionStorage.getItem("subtext_access_token") || "";
+    if (!userId || !accessToken) {
+      window.location.replace("index.html");
       return;
     }
-    // Проверка пользователя уже выполнена на странице входа. Повторный запрос
-    // check_user здесь был лишней точкой отказа: при изменении Apps Script он
-    // мог не дать открыть кабинет, хотя основной ответ кабинета доступен.
+    if (!API_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("YOUR_PROJECT_REF")) {
+      setText("loading", "❌ Не настроено подключение к Supabase");
+      return;
+    }
     await loadCabinet();
   } catch (e) {
     console.error(e);
@@ -831,7 +850,7 @@ async function loadData() {
 
 async function loadCabinet() {
   try {
-    const res = await fetch(buildUrl({ userId }));
+    const res = await authorizedFetch(buildUrl({ userId }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data.success) throw new Error(data.error || "Ошибка загрузки кабинета");
@@ -1135,7 +1154,7 @@ async function submitHomework(event) {
       reader.readAsDataURL(file);
     });
     const fileBase64 = dataUrl.split(",")[1];
-    const response = await fetch(API_URL, {
+    const response = await authorizedFetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=UTF-8" },
       body: JSON.stringify({
@@ -1204,7 +1223,7 @@ async function loadSlots(course = getCurrentCourse()) {
   const requestedCourse = course;
   container.innerHTML = "Загрузка слотов...";
   try {
-    const res = await fetch(buildUrl({ action: "get_slots", userId, course: requestedCourse }));
+    const res = await authorizedFetch(buildUrl({ action: "get_slots", userId, course: requestedCourse }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (requestId !== slotsRequestId || requestedCourse !== getCurrentCourse()) return;
@@ -1235,7 +1254,7 @@ async function loadSlots(course = getCurrentCourse()) {
 async function bookSlot(slotId, course = getCurrentCourse()) {
   if (!confirm("Записаться на этот слот?")) return;
   try {
-    const res = await fetch(buildUrl({ action: "book_slot", userId, slotId, course }));
+    const res = await authorizedFetch(buildUrl({ action: "book_slot", userId, slotId, course }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.success) {
@@ -1256,7 +1275,7 @@ async function loadGroupSlots(course = getCurrentCourse()) {
   const requestedCourse = course;
   container.innerHTML = "Загрузка...";
   try {
-    const res = await fetch(buildUrl({ action: "get_group_slots", userId, course: requestedCourse }));
+    const res = await authorizedFetch(buildUrl({ action: "get_group_slots", userId, course: requestedCourse }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (requestId !== groupSlotsRequestId || requestedCourse !== getCurrentCourse()) return;
@@ -1284,7 +1303,7 @@ async function loadGroupSlots(course = getCurrentCourse()) {
 async function bookGroupSlot(slotId, course = getCurrentCourse()) {
   if (!confirm("Записаться на групповое занятие?")) return;
   try {
-    const res = await fetch(buildUrl({ action: "book_group_slot", userId, slotId, course }));
+    const res = await authorizedFetch(buildUrl({ action: "book_group_slot", userId, slotId, course }));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.success) {
@@ -1301,7 +1320,7 @@ async function bookGroupSlot(slotId, course = getCurrentCourse()) {
 // ================= SHOP =================
 async function buyItem(index) {
   try {
-    const res = await fetch(buildUrl({ action: "buy_item", userId, lessonNum: index, course: getCurrentCourse() }));
+    const res = await authorizedFetch(buildUrl({ action: "buy_item", userId, lessonNum: index, course: getCurrentCourse() }));
     const data = await res.json();
     if (data.success) {
       alert("✅ Куплено!");
@@ -1336,7 +1355,7 @@ async function loadSupport() {
   const container = document.getElementById("support-messages");
   if (!container || !userId) return;
   try {
-    const res = await fetch(buildUrl({ action: "get_support", userId }));
+    const res = await authorizedFetch(buildUrl({ action: "get_support", userId }));
     const data = await res.json();
     const messages = data.messages || [];
     container.innerHTML = messages.length
@@ -1356,7 +1375,7 @@ async function sendSupport() {
   const text = input?.value.trim();
   if (!text) return;
   try {
-    const res = await fetch(buildUrl({ action: "send_support", userId, text }));
+    const res = await authorizedFetch(buildUrl({ action: "send_support", userId, text }));
     const data = await res.json();
     if (!data.success) throw new Error(data.error || "Не удалось отправить вопрос");
     input.value = "";
