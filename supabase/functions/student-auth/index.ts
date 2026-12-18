@@ -80,7 +80,7 @@ Deno.serve(async (req) => {
     const email = await syntheticEmail(legacyId);
     let authUserId = student.auth_user_id as string | null;
     if (authUserId) {
-      const { error } = await admin.auth.admin.updateUserById(authUserId, { password });
+      const { error } = await admin.auth.admin.updateUserById(authUserId, { email, password, email_confirm: true });
       if (error) return json({ success: false, error: "Could not update student password" }, 500);
     } else {
       const { data, error } = await admin.auth.admin.createUser({
