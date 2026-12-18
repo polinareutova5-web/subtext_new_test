@@ -32,7 +32,7 @@ function val(array $p, array $names, int $column, mixed $fallback=null): mixed {
 }
 
 function listValues(mixed $value): array {
-    return array_values(array_unique(array_filter(array_map('trim',preg_split('/[\\r\\n,;|]+/',(string)$value) ?: []),fn($v)=>$v!=='')));
+    return array_values(array_unique(array_filter(array_map('trim',preg_split('/[\\r\n,;|]+/',(string)$value) ?: []),fn($v)=>$v!=='')));
 }
 function courseCode(mixed $value): string {
     $v=mb_strtolower(trim((string)$value));
@@ -283,6 +283,6 @@ try{
         else importCourseRow($pdo,$sheet,$payload,$row,$defaultCourse);
     }
     $pdo->commit();
-    echo "Import applied to the configured database. Staging and normalized rows committed atomically.\\n";
-    if($importStats){echo "Data-quality summary (aggregate counts only):\\n";foreach($importStats as $key=>$value)echo $key.": ".$value."\\n";}
+    echo "Import applied to the configured database. Staging and normalized rows committed atomically.\n";
+    if($importStats){echo "Data-quality summary (aggregate counts only):\n";foreach($importStats as $key=>$value)echo $key.": ".$value."\n";}
 }catch(Throwable $e){$pdo->rollBack();fwrite(STDERR,"Import failed; transaction rolled back: ".$e->getMessage()."\n");exit(1);}
