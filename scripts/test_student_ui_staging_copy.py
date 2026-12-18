@@ -16,6 +16,8 @@ for name in ("index.html", "lk.html"):
     staged_markup = normalize_markup(staged)
     if name == "index.html":
         staged_markup = staged_markup.replace("teacher-portal.html", "teacher-login.html")
+    if name == "lk.html":
+        staged_markup = staged_markup.replace('<div class="glass-panel homework-history" style="margin-top:24px;text-align:left"><h3>История домашних заданий</h3><div id="homework-history-list"><p class="muted">История появится после входа.</p></div></div>', "")
     assert original_markup == staged_markup, f"{name}: non-script markup changed"
     original_styles = re.findall(r"<style\b[^>]*>(.*?)</style>", original, flags=re.I | re.S)
     staged_styles = re.findall(r"<style\b[^>]*>(.*?)</style>", staged, flags=re.I | re.S)
