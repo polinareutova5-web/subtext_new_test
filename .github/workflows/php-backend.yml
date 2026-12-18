@@ -8,6 +8,7 @@ on:
       - "database/mysql/**"
       - "scripts/export_legacy_workbooks_jsonl.py"
       - "scripts/test_export_legacy_workbooks_jsonl.py"
+      - "scripts/test_student_ui_staging_copy.py"
       - ".github/workflows/php-backend.yml"
   pull_request:
     paths:
