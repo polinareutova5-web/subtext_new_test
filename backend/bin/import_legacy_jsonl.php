@@ -228,8 +228,8 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
         }elseif(!$sid){return;}
         $submitted=$submitted ?: gmdate('Y-m-d H:i:s');
         if($archive){
-            $duplicate=$pdo->prepare('SELECT id FROM homework_submissions WHERE student_id=? AND course_id=? AND lesson_number=? AND submitted_at=? AND COALESCE(comment,"")=? LIMIT 1');
-            $duplicate->execute([$sid,$cid,$lesson,$submitted,$text]);
+            $duplicate=$pdo->prepare('SELECT id FROM homework_submissions WHERE student_id=? AND course_id=? AND lesson_number=? AND COALESCE(comment,"")=? AND COALESCE(file_url,"")=? AND submitted_at BETWEEN DATE_SUB(?,INTERVAL 1 DAY) AND DATE_ADD(?,INTERVAL 1 DAY) LIMIT 1');
+            $duplicate->execute([$sid,$cid,$lesson,$text,$fileUrl,$submitted,$submitted]);
             if($duplicate->fetchColumn())return;
         }
         $pdo->prepare('INSERT INTO homework_submissions(id,student_id,course_id,legacy_id,legacy_source,lesson_number,comment,file_name,file_url,status,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE comment=VALUES(comment),file_name=VALUES(file_name),file_url=VALUES(file_url),status=VALUES(status),submitted_at=VALUES(submitted_at)')
