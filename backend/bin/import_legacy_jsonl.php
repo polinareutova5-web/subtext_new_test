@@ -55,6 +55,20 @@ function dateTimeValue(mixed $date, mixed $time=null): ?string {
     return $dateObject->format('Y-m-d H:i:s');
 }
 
+function courseAliases(string $code): array {
+    $map=[
+        'english'=>['english','английский','англ','английский язык'],
+        'english2'=>['english2','english 2','english_2','english-2','английский 2'],
+        'physics'=>['physics','физика','физику'],
+        'math'=>['math','maths','математика','математику'],
+        'biology'=>['biology','биология','биологию'],
+        'chemistry'=>['chemistry','химия','химию'],
+        'french'=>['french','французский','французский язык','французскому'],
+        'french2'=>['french2','french 2','french_2','french-2','французский 2'],
+        'spanish'=>['spanish','español','испанский','испанский язык','испанскому']
+    ];
+    return $map[courseCode($code)] ?? [courseCode($code)];
+}
 function courseId(PDO $pdo,string $code): string {
     $q=$pdo->prepare('SELECT id FROM course_catalog WHERE code=? AND is_active=1');$q->execute([courseCode($code)]);$id=$q->fetchColumn();
     if(!$id)throw new RuntimeException('Unknown course code: '.$code);
@@ -152,6 +166,8 @@ function importCourseRow(PDO $pdo,string $sheet,array $p,int $row,string $defaul
     if($sheet==='Уроки'){
         $num=(string)val($p,['num','lesson_number','урок'],0,$row);$link=val($p,['link','url'],1,'');$hw=val($p,['hwLink','homework_url','hw_link'],2,'');
         $assigned=listValues(val($p,['ssigned_ids','assigned_ids','assignedIds'],3,''));$subject=(string)val($p,['subject','предмет'],4,'');
+        $subjectParts=listValues($subject);
+        if($subjectParts && !array_intersect(array_map('courseCode',$subjectParts),courseAliases($code)))return;
         $q=$pdo->prepare('INSERT INTO lessons(id,course_id,legacy_id,lesson_number,lesson_url,homework_url,subject_label) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE lesson_number=VALUES(lesson_number),lesson_url=VALUES(lesson_url),homework_url=VALUES(homework_url),subject_label=VALUES(subject_label)');
         $q->execute([uuid(),$cid,$legacy,$num,(string)$link,(string)$hw,$subject]);
         $q=$pdo->prepare('SELECT id FROM lessons WHERE course_id=? AND legacy_id=?');$q->execute([$cid,$legacy]);$lid=(string)$q->fetchColumn();
@@ -194,6 +210,11 @@ function importCourseRow(PDO $pdo,string $sheet,array $p,int $row,string $defaul
         $lesson=(string)val($p,['lessonNum','lesson_number','урок'],4,'Архив');$status=(string)val($p,['status','Статус'],5,'Выполнено');
         $fileName=(string)val($p,['fileName','file_name'],6,'');$fileUrl=(string)val($p,['fileUrl','file_url','url'],7,'');
         $source=$sheet==='ДЗ'?'ДЗ':'Ответы на форму (1)';
+        if($sheet==='Ответы на форму (1)'){
+            $duplicate=$pdo->prepare('SELECT id FROM homework_submissions WHERE student_id=? AND course_id=? AND lesson_number=? AND submitted_at=? AND COALESCE(comment,"")=? LIMIT 1');
+            $duplicate->execute([$sid,$cid,$lesson,$submitted,$text]);
+            if($duplicate->fetchColumn())return;
+        }
         $pdo->prepare('INSERT INTO homework_submissions(id,student_id,course_id,legacy_id,legacy_source,lesson_number,comment,file_name,file_url,status,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE comment=VALUES(comment),file_name=VALUES(file_name),file_url=VALUES(file_url),status=VALUES(status),submitted_at=VALUES(submitted_at)')
             ->execute([uuid(),$sid,$cid,$legacy,$source,$lesson,$text,$fileName ?: null,$fileUrl ?: null,$status,$submitted]);return;
     }
