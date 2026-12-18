@@ -93,7 +93,7 @@ Deno.serve(async (req) => {
         rows("course_progress", (q) => q.in("enrollment_id", enrollmentIds)),
         rows("lessons", (q) => q.in("teacher_id", selectedTeacherIds).in("course_id", selectedCourseIds)),
         rows("materials", (q) => q.in("teacher_id", selectedTeacherIds).in("course_id", selectedCourseIds).order("sort_order")),
-        rows("shop_items", (q) => q.in("teacher_id", selectedTeacherIds).in("course_id", selectedCourseIds).eq("is_active", true)),
+        rows("shop_items", (q) => q.in("teacher_id", selectedTeacherIds).in("course_id", selectedCourseIds).eq("is_active", true).order("created_at")),
         rows("achievements", (q) => q.in("teacher_id", selectedTeacherIds).in("course_id", selectedCourseIds)),
         rows("student_achievements", (q) => q.eq("student_id", studentId)),
         rows("schedule_entries", (q) => q.in("enrollment_id", enrollmentIds).order("starts_at")),
@@ -164,14 +164,21 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.from("support_messages").select("id,question,answer,created_at,answered_at")
         .eq("student_id",studentId).order("created_at",{ascending:true});
       if(error) throw error;
-      return reply(req,{success:true,messages:(data||[]).map((m:any)=>({id:m.id,question:m.question,answer:m.answer||"",date:m.created_at}))});
+      const unique = new Map<string, any>();
+      for (const m of data || []) {
+        const key = `${m.created_at}|${m.question}`;
+        const existing = unique.get(key);
+        if (!existing || (!existing.answer && m.answer)) unique.set(key, m);
+      }
+      return reply(req,{success:true,messages:[...unique.values()].map((m:any)=>({id:m.id,question:m.question,answer:m.answer||"",date:m.created_at}))});
     }
 
     if (action === "send_support") {
       const message = String(input.text || params.get("text") || "").trim();
       if (!message || message.length > 10000) return reply(req,fail("Введите сообщение (до 10 000 символов)"),400);
       if (!activeEnrollments.length) return reply(req,fail("У аккаунта нет активных предметов"),403);
-      const inserts = [...new Set(activeEnrollments.map((e:any)=>e.teacher_id))].map((teacherId)=>({teacher_id:teacherId,student_id:studentId,question:message}));
+      const createdAt = new Date().toISOString();
+      const inserts = [...new Set(activeEnrollments.map((e:any)=>e.teacher_id))].map((teacherId)=>({teacher_id:teacherId,student_id:studentId,question:message,created_at:createdAt}));
       const { error } = await admin.from("support_messages").insert(inserts);
       if(error) throw error;
       const resendKey = Deno.env.get("RESEND_API_KEY");
@@ -186,7 +193,7 @@ Deno.serve(async (req) => {
     if (action === "get_slots") {
       const {data,error}=await admin.from("individual_slots").select("*").in("teacher_id",selectedTeacherIds).in("course_id",selectedCourseIds).eq("status","available").order("starts_at");
       if(error) throw error;
-      return reply(req,{success:true,slots:(data||[]).map((s:any)=>({id:s.id,date:s.starts_at,time:"",status:s.status}))});
+      return reply(req,{success:true,slots:(data||[]).map((s:any)=>({id:s.id,date:s.starts_at,time:"",status:s.status === "available" ? "free" : "booked"}))});
     }
 
     if (action === "book_slot") {
