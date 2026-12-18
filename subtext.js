@@ -392,7 +392,7 @@ function markNotificationsRead() {
   // Запрос намеренно не ожидается: отметка в readBy сохраняется в таблицу,
   // но недоступность необязательного action не может задержать кабинет или
   // помешать ученику открыть уведомления.
-  authorizedFetch(buildUrl({ action: "mark_notifications_read", userId }), { keepalive: true })
+  authorizedFetch(buildUrl({ action: "mark_notifications_read" }), { method: "POST", body: JSON.stringify({ action: "mark_notifications_read" }), keepalive: true })
     .then(res => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
     })
@@ -1254,7 +1254,7 @@ async function loadSlots(course = getCurrentCourse()) {
 async function bookSlot(slotId, course = getCurrentCourse()) {
   if (!confirm("Записаться на этот слот?")) return;
   try {
-    const res = await authorizedFetch(buildUrl({ action: "book_slot", userId, slotId, course }));
+    const res = await authorizedFetch(buildUrl({ action: "book_slot" }), { method: "POST", body: JSON.stringify({ action: "book_slot", slotId, course }) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.success) {
@@ -1303,7 +1303,7 @@ async function loadGroupSlots(course = getCurrentCourse()) {
 async function bookGroupSlot(slotId, course = getCurrentCourse()) {
   if (!confirm("Записаться на групповое занятие?")) return;
   try {
-    const res = await authorizedFetch(buildUrl({ action: "book_group_slot", userId, slotId, course }));
+    const res = await authorizedFetch(buildUrl({ action: "book_group_slot" }), { method: "POST", body: JSON.stringify({ action: "book_group_slot", slotId, course }) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (data.success) {
@@ -1320,7 +1320,7 @@ async function bookGroupSlot(slotId, course = getCurrentCourse()) {
 // ================= SHOP =================
 async function buyItem(index) {
   try {
-    const res = await authorizedFetch(buildUrl({ action: "buy_item", userId, lessonNum: index, course: getCurrentCourse() }));
+    const res = await authorizedFetch(buildUrl({ action: "buy_item" }), { method: "POST", body: JSON.stringify({ action: "buy_item", lessonNum: index, course: getCurrentCourse() }) });
     const data = await res.json();
     if (data.success) {
       alert("✅ Куплено!");
@@ -1375,7 +1375,7 @@ async function sendSupport() {
   const text = input?.value.trim();
   if (!text) return;
   try {
-    const res = await authorizedFetch(buildUrl({ action: "send_support", userId, text }));
+    const res = await authorizedFetch(buildUrl({ action: "send_support" }), { method: "POST", body: JSON.stringify({ action: "send_support", text }) });
     const data = await res.json();
     if (!data.success) throw new Error(data.error || "Не удалось отправить вопрос");
     input.value = "";
