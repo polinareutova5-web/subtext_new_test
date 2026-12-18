@@ -133,6 +133,21 @@ jobs:
           php backend/tests/contest_smoke.php
           kill "$SERVER_PID"
           rm -f /tmp/subtext-ci-passwords.csv /tmp/subtext-ci-reset.csv
+      - name: Build REG.RU staging package
+        run: |
+          mkdir -p /tmp/subtext-reg-ru/database/mysql /tmp/subtext-reg-ru/docs /tmp/subtext-reg-ru/scripts
+          cp -R backend /tmp/subtext-reg-ru/
+          cp database/mysql/001_schema.sql /tmp/subtext-reg-ru/database/mysql/
+          cp docs/REG_RU_DATABASE_SETUP_FOR_OWNER.md docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md /tmp/subtext-reg-ru/docs/
+          cp scripts/export_legacy_workbooks_jsonl.py /tmp/subtext-reg-ru/scripts/
+          cd /tmp
+          zip -qr subtext-reg-ru-staging.zip subtext-reg-ru
+      - name: Upload REG.RU staging package
+        uses: actions/upload-artifact@v4
+        with:
+          name: subtext-reg-ru-staging
+          path: /tmp/subtext-reg-ru-staging.zip
+          retention-days: 30
       - name: Check required migration tables
         run: |
           for table in student_profiles teacher_profiles course_catalog student_courses teacher_courses course_progress lessons lesson_assignments materials individual_slots group_slots group_bookings homework_submissions legacy_homework_archive shop_items achievements student_achievements shop_orders notifications notification_recipients support_messages support_message_recipients auth_accounts auth_sessions auth_rate_limits audit_log legacy_import_staging contest_wishes contest_rate_limits; do
