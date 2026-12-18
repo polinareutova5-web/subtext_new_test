@@ -216,16 +216,24 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
     }
     if($sheet==='ДЗ'||$sheet==='Ответы на форму (1)'){
         $archive=$sheet==='Ответы на форму (1)';
-        $user=(string)val($p,$archive?['userId','user_id','student_id','ID ученика']:['userId','user_id','student_id'], $archive?2:0,'');
-        $sid=studentId($pdo,$user);if(!$sid)return;
+        $user=trim((string)val($p,$archive?['userId','user_id','student_id','ID ученика']:['userId','user_id','student_id'],$archive?2:0,''));
+        $sid=studentId($pdo,$user);
         $text=(string)val($p,$archive?['text','comment','Комментарий']:['text','comment','ответ','домашнее задание'],$archive?4:2,'');
-        $submitted=dateTimeValue(val($p,$archive?['submittedAt','submitted_at','Дата','timestamp','Отметка времени']:['submittedAt','submitted_at','Дата','timestamp'],$archive?0:3,'')) ?: gmdate('Y-m-d H:i:s');
+        $submitted=dateTimeValue(val($p,$archive?['submittedAt','submitted_at','Дата','timestamp','Отметка времени']:['submittedAt','submitted_at','Дата','timestamp'],$archive?0:3,''));
         $lesson=(string)val($p,$archive?['lessonNum','lesson_number','урок','Номер урока']:['lessonNum','lesson_number','урок'],$archive?3:4,$archive?'Архив':'');
         $status=(string)val($p,['status','Статус'],$archive?99:5,$archive?'Архив':'На проверке');
-        $fileName=(string)val($p,['fileName','file_name'],$archive?6:6,'');
+        $fileName=(string)val($p,['fileName','file_name'],6,'');
         $fileUrl=(string)val($p,$archive?['fileUrl','file_url','url','Файл с ДЗ']:['fileUrl','file_url','url'],$archive?5:7,'');
         $source=$archive?'Ответы на форму (1)':'ДЗ';
-        if($sheet==='Ответы на форму (1)'){
+        if($archive){
+            $studentName=(string)val($p,['username','student_name','Имя ученика'],1,'');
+            $archiveLegacy='form:'.$row;
+            $pdo->prepare('INSERT INTO legacy_homework_archive(id,legacy_id,raw_student_id,student_name,matched_student_id,course_id,lesson_number,comment,file_url,submitted_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE raw_student_id=VALUES(raw_student_id),student_name=VALUES(student_name),matched_student_id=VALUES(matched_student_id),lesson_number=VALUES(lesson_number),comment=VALUES(comment),file_url=VALUES(file_url),submitted_at=VALUES(submitted_at)')
+                ->execute([uuid(),$archiveLegacy,$user ?: null,$studentName ?: null,$sid,$cid,$lesson ?: null,$text ?: null,$fileUrl ?: null,$submitted]);
+            if(!$sid)return;
+        }elseif(!$sid){return;}
+        $submitted=$submitted ?: gmdate('Y-m-d H:i:s');
+        if($archive){
             $duplicate=$pdo->prepare('SELECT id FROM homework_submissions WHERE student_id=? AND course_id=? AND lesson_number=? AND submitted_at=? AND COALESCE(comment,"")=? LIMIT 1');
             $duplicate->execute([$sid,$cid,$lesson,$submitted,$text]);
             if($duplicate->fetchColumn())return;
