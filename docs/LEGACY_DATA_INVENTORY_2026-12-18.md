@@ -27,7 +27,7 @@ Student roster checks:
 - 38 progress rows; all referenced student IDs exist in the current roster.
 - No duplicate student/course progress keys were found.
 - No unknown subject codes were found among the current roster's course values.
-- 6 teacher access records are present. Their plaintext password column is deliberately omitted from the export; only login, display name, course permissions and access level are retained.
+- 6 teacher access records exist in the source workbook, but the entire Доступ sheet is excluded from export and import, as specified. Teacher identities and course permissions will be handled in the separate teacher phase; no legacy password is reused.
 
 ## English course workbook
 
