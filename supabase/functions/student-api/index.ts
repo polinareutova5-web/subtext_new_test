@@ -122,8 +122,12 @@ Deno.serve(async (req) => {
         user: {
           id: student.legacy_id, username: student.display_name, avatarUrl: student.avatar_url || "",
           coins: student.coins || 0, lessonsRemaining: student.lessons_remaining,
-          courses, levels: Object.fromEntries(Object.entries(progressByCourse).map(([k,v]) => [k,v.level])),
-          progress: progressByCourse, link: ""
+          courses,
+          levels: Object.fromEntries(Object.entries(progressByCourse).map(([k,v]) => [k,v.level])),
+          progress: Object.fromEntries(Object.entries(progressByCourse).map(([k,v]) => [k,v.progress])),
+          progressByCourse: Object.fromEntries(Object.entries(progressByCourse).map(([k,v]) => [k,v.progress])),
+          ranks: Object.fromEntries(Object.entries(progressByCourse).map(([k,v]) => [k,v.rank])),
+          link: ""
         },
         progress: progressByCourse,
         lessons: visibleLessons.map((l: any) => ({ id:l.id, num:l.lesson_number, title:l.title || "", link:l.lesson_url || "", hwLink:l.homework_url || "", course: selected.find((e:any)=>e.teacher_id===l.teacher_id && e.course_id===l.course_id)?.course_catalog?.code || "" })),
