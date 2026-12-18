@@ -189,6 +189,15 @@ function runAction(string $action, array $input, array $student, array $enrollme
         $q=$pdo->prepare('UPDATE notification_recipients nr JOIN notifications n ON n.id=nr.notification_id SET nr.read_at=COALESCE(nr.read_at,UTC_TIMESTAMP(6)) WHERE nr.student_id=? AND (n.course_id IS NULL OR n.course_id IN ('.placeholders(count($courseIds)).'))');
         $q->execute(array_merge([$studentId],$courseIds));jsonResponse(['success'=>true]);
     }
+    if($action==='get_homework_history') {
+        if(!$courseIds)jsonResponse(['success'=>true,'homework'=>[]]);
+        $q=$pdo->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.teacher_feedback,h.submitted_at,c.code AS course
+            FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
+            WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).')
+            ORDER BY h.submitted_at DESC LIMIT 50');
+        $q->execute(array_merge([$studentId],$courseIds));
+        jsonResponse(['success'=>true,'homework'=>$q->fetchAll()]);
+    }
     if($action==='get_support') {
         $q=$pdo->prepare('SELECT id,question,answer,created_at FROM support_messages WHERE student_id=? ORDER BY created_at');$q->execute([$studentId]);
         jsonResponse(['success'=>true,'messages'=>array_map(fn($m)=>['id'=>$m['id'],'question'=>$m['question'],'answer'=>$m['answer'] ?? '', 'date'=>$m['created_at']],$q->fetchAll())]);
