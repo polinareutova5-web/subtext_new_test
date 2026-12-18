@@ -131,6 +131,15 @@ Deno.serve(async (req) => {
   }
 
   if (action !== "login") return json({ success: false, error: "Unknown action" }, 400);
+
+  const clientIp = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const rateKeyInput = `${clientIp}|student-login|${legacyId.toLowerCase()}`;
+  const rateDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rateKeyInput));
+  const rateKeyHash = Array.from(new Uint8Array(rateDigest), (b) => b.toString(16).padStart(2, "0")).join("");
+  const { data: allowedAttempt, error: rateLimitError } = await admin.rpc("consume_student_auth_attempt", { p_key_hash: rateKeyHash });
+  if (rateLimitError) return json({ success: false, error: "Authentication temporarily unavailable" }, 503);
+  if (allowedAttempt !== true) return json({ success: false, error: "Too many attempts. Try again in 15 minutes." }, 429);
+
   if (password.length < 1 || password.length > 128) {
     return json({ success: false, error: "Incorrect ID or password" }, 401);
   }
