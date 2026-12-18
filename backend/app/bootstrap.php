@@ -35,7 +35,8 @@ function appConfig(): array {
 
 final class MysqliStatement {
     private mysqli_stmt $statement;
-    private ?mysqli_result $result = null;
+    private array $rows = [];
+    private int $cursor = 0;
     public function __construct(mysqli_stmt $statement) { $this->statement=$statement; }
     public function execute(array $params=[]): bool {
         if($params){
@@ -44,13 +45,24 @@ final class MysqliStatement {
             $this->statement->bind_param($types,...$refs);
         }
         $this->statement->execute();
-        $this->result=$this->statement->get_result();
+        $this->rows=[];$this->cursor=0;
+        $metadata=$this->statement->result_metadata();
+        if($metadata){
+            $fields=$metadata->fetch_fields();$row=[];$bindings=[];
+            foreach($fields as $field){$row[$field->name]=null;$bindings[]=&$row[$field->name];}
+            $this->statement->bind_result(...$bindings);
+            while($this->statement->fetch()){
+                $copy=[];foreach($row as $key=>$value)$copy[$key]=$value;
+                $this->rows[]=$copy;
+            }
+            $metadata->free();
+            $this->statement->free_result();
+        }
         return true;
     }
     public function fetch(): array|false {
-        if(!$this->result)return false;
-        $row=$this->result->fetch_assoc();
-        return $row===null?false:$row;
+        if(!array_key_exists($this->cursor,$this->rows))return false;
+        return $this->rows[$this->cursor++];
     }
     public function fetchAll(?int $mode=null): array {
         $rows=[];
