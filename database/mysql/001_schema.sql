@@ -438,3 +438,27 @@ UNION ALL SELECT 'chemistry', id FROM course_catalog WHERE code='chemistry'
 UNION ALL SELECT 'химия', id FROM course_catalog WHERE code='chemistry'
 ON DUPLICATE KEY UPDATE course_id=VALUES(course_id);
 
+
+
+-- Public Winter Wish Contest submissions. Only explicitly consented entries are published.
+CREATE TABLE IF NOT EXISTS contest_wishes (
+  id CHAR(36) PRIMARY KEY,
+  signature VARCHAR(40) NOT NULL,
+  signature_normalized VARCHAR(40) NOT NULL UNIQUE,
+  wish VARCHAR(1200) NOT NULL,
+  lesson_idea VARCHAR(800) NOT NULL,
+  tree_type ENUM('pine','bauble','magic','snowy','cute','letter') NOT NULL,
+  display_date VARCHAR(64) NOT NULL,
+  map_x DECIMAL(8,2) NOT NULL,
+  map_y DECIMAL(8,2) NOT NULL,
+  consented_at DATETIME(6) NOT NULL,
+  is_public TINYINT(1) NOT NULL DEFAULT 1,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  INDEX idx_contest_public_created (is_public, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS contest_rate_limits (
+  ip_hash CHAR(64) PRIMARY KEY,
+  window_started_at DATETIME(6) NOT NULL,
+  attempts INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
