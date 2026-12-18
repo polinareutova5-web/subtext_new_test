@@ -286,3 +286,8 @@ The protected configuration can be supplied through process environment variable
 ## 16. Calendar timezone/display preservation
 
 Legacy slot and group sheets store date and time as separate spreadsheet values and the current student UI formats those values directly. To avoid shifting a lesson when a browser is in a different timezone, the MySQL schema stores both a normalized sortable starts_at value and the original legacy_date_text / legacy_time_text values. Student API calendar responses return the original display strings. New booking-created schedule entries retain the same display values. This preserves the existing visible date/time while keeping a normalized field for sorting and capacity logic.
+
+
+## 17. Student contest integration
+
+The student UI includes a separate contest page that still calls a legacy Google Apps Script endpoint. It is copied unchanged into the isolated staging UI so its current appearance and behavior are not disturbed. Before Google Apps Script can be retired, the contest data/actions must be inventoried and migrated or bridged to the PHP API. This is a separate student-facing cutover gate; the page must not be treated as migrated merely because the main cabinet uses PHP.
