@@ -46,7 +46,7 @@ Do not run this against a live database. The schema creates the student cabinet'
 
 ## Student account provisioning
 
-Do not import passwords from the legacy Google Sheets Доступ sheet. Students will receive individual random temporary passwords, represented in the database only by PHP password hashes, and must set their own password on first login. The CLI provisioning utility creates individual random temporary passwords, stores only password hashes in MySQL, and writes a one-time export to an absolute path outside the public web root with restrictive file permissions. Distribute it securely and delete it immediately after delivery; never commit it.
+Do not import passwords from the legacy Google Sheets Доступ sheet. Students will receive individual random temporary passwords, represented in the database only by PHP password hashes, and must set their own password on first login. The CLI provisioning utility creates individual random temporary passwords for every active student without an account, stores only password hashes in MySQL, and writes a one-time export to an absolute path outside the public web root with restrictive file permissions. Distribute it securely and delete it immediately after delivery; never commit it.
 
 ## API contract
 
@@ -64,7 +64,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 
 - No database has been provisioned or populated.
 - No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
-- The current student HTML/JS still points at the existing Supabase adapter and must not be pointed at this backend until the parity test and frontend adapter switch are complete.
+- The current student HTML/JS still points at the existing adapter and must not be switched to this backend until the teacher-workflow compatibility bridge and student parity tests are complete.
 - Teacher-side record creation/editing endpoints are not part of this phase.
 - Homework file storage requires a private writable path and the PHP ZIP extension for DOCX/PPTX content validation.
 - Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
