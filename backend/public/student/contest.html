@@ -1089,7 +1089,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
               <label class="consent-label" for="data-consent">Я даю согласие на обработку персональных данных</label>
               <details class="consent-details">
                 <summary>Подробнее о согласии</summary>
-                <p>Я даю согласие на обработку указанных мной данных (имени или псевдонима, пожелания, идеи урока и выбранного оформления ёлки) для приёма и размещения конкурсной заявки Winter Wish Contest на интерактивной карте. Я понимаю, что имя или псевдоним, пожелание и идея урока будут опубликованы в открытом доступе и доступны посетителям сайта. Данные заявки и техническая информация о размещении ёлки сохраняются с использованием Google Sheets. Я не указываю сведения, которые не хочу публиковать.</p>
+                <p>Я даю согласие на обработку указанных мной данных (имени или псевдонима, пожелания, идеи урока и выбранного оформления ёлки) для приёма и размещения конкурсной заявки Winter Wish Contest на интерактивной карте. Я понимаю, что имя или псевдоним, пожелание и идея урока будут опубликованы в открытом доступе и доступны посетителям сайта. Данные заявки и техническая информация о размещении ёлки сохраняются в базе данных платформы Subtext. Я не указываю сведения, которые не хочу публиковать.</p>
               </details>
             </div>
           </div>
@@ -1209,7 +1209,7 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
       if (!isConfigured) {
         statusDot.className = 'err';
         loadingOverlay.classList.add('hidden');
-        showToast('⚠️ GOOGLE_SCRIPT_URL is not set');
+        showToast('The contest service is temporarily unavailable');
         return;
       }
 
@@ -1699,16 +1699,13 @@ header h1 {letter-spacing:.025em;text-shadow:0 4px 0 rgba(0,0,0,.18),0 12px 34px
       if (!document.getElementById('data-consent').checked) {
         throw new Error('Personal-data consent is required');
       }
-      const formData = new FormData();
-      Object.entries(data).forEach(([k, v]) => formData.append(k, v));
-
-      const res = await fetch(GOOGLE_SCRIPT_URL, {
+      const res = await fetch(CONTEST_API_URL, {
         method: 'POST',
-        body: formData,
-        redirect: 'follow'
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...data, consent: true })
       });
-
-      if (!res.ok && res.status !== 0) throw new Error('Server error');
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || 'Server error');
     }
 
     const santaAudio = new Audio('https://raw.githubusercontent.com/polinareutova5-web/winter/main/santa-hohoho.mp3');
