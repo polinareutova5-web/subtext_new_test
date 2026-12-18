@@ -42,6 +42,18 @@ jobs:
       - name: Syntax check
         run: |
           find backend -type f -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Check staging student JavaScript syntax
+        run: |
+          node --check backend/public/student/subtext.js
+          python - <<'PY'
+          import re
+          html = open('backend/public/student/index.html', encoding='utf-8').read()
+          blocks = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S | re.I)
+          inline = [block for block in blocks if block.strip()]
+          assert inline, 'No inline login script found'
+          open('/tmp/subtext-student-login.js', 'w', encoding='utf-8').write('\n'.join(inline))
+          PY
+          node --check /tmp/subtext-student-login.js
       - name: Test private workbook exporter
         run: |
           python -m pip install openpyxl
