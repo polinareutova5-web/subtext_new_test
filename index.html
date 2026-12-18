@@ -448,17 +448,21 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
     <div class="subtitle">Введите ID, чтобы открыть личный кабинет</div>
 
     <div class="form-wrap">
-      <input type="text" id="idInput" placeholder="Введите ваш ID">
+      <input type="text" id="idInput" placeholder="Введите ваш ID" autocomplete="username">
+      <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password">
       <button onclick="enterById()">Войти</button>
     </div>
 
     <div id="errorMsg" class="error"></div>
-    <div class="hint">ID выдаётся преподавателем</div>
+    <div class="hint">Введите ID и индивидуальный пароль, выданные преподавателем</div>
   </div>
 </div>
 
+<script src="supabase-client-config.js"></script>
 <script>
-const API_URL = "https://script.google.com/macros/s/AKfycbx_efJPvuF5ui2xj2hBriI_Z-hh400SKOzbzYUUsGKmgGL8GcLovqAG3CYeaNwMR-Lj/exec";
+const SUPABASE_URL = window.SUBTEXT_SUPABASE?.url || "";
+const SUPABASE_ANON_KEY = window.SUBTEXT_SUPABASE?.anonKey || "";
+const STUDENT_AUTH_URL = SUPABASE_URL ? `${SUPABASE_URL}/functions/v1/student-auth` : "";
 let isOn = false;
 const root = document.documentElement;
 const body = document.body;
@@ -498,25 +502,41 @@ function toggleLamp() {
 }
 
 async function enterById() {
-  const id = idInput.value.trim();
-  errorMsg.textContent = "";
+  const id = document.getElementById("idInput").value.trim();
+  const password = document.getElementById("passwordInput").value;
+  const errorEl = document.getElementById("errorMsg");
+  errorEl.textContent = "";
 
-  if (!id) {
-    errorMsg.textContent = "Введите ID";
+  if (!id || !password) {
+    errorEl.textContent = "Введите ID и пароль";
+    return;
+  }
+  if (!STUDENT_AUTH_URL || !SUPABASE_ANON_KEY || SUPABASE_URL.includes("YOUR_PROJECT_REF")) {
+    errorEl.textContent = "Новая база ещё не подключена: ожидаются настройки Supabase.";
     return;
   }
 
+  const button = document.querySelector(".form-wrap button");
+  if (button) button.disabled = true;
   try {
-    const res = await fetch(`${API_URL}?action=check_user&userId=${encodeURIComponent(id)}`);
+    const res = await fetch(STUDENT_AUTH_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": SUPABASE_ANON_KEY },
+      body: JSON.stringify({ action: "login", id, password })
+    });
     const data = await res.json();
-
-    if (data.success) {
-      window.location.href = `lk.html?id=${encodeURIComponent(id)}`;
-    } else {
-      errorMsg.textContent = "Пользователь не зарегистрирован";
+    if (!res.ok || !data.success || !data.access_token) {
+      throw new Error(data.error || "Неверный ID или пароль");
     }
-  } catch {
-    errorMsg.textContent = "Ошибка соединения";
+    sessionStorage.setItem("subtext_access_token", data.access_token);
+    sessionStorage.setItem("subtext_refresh_token", data.refresh_token || "");
+    sessionStorage.setItem("subtext_student_id", String(data.user?.id || ""));
+    sessionStorage.setItem("subtext_legacy_id", id);
+    window.location.href = "lk.html";
+  } catch (error) {
+    errorEl.textContent = error.message || "Не удалось войти. Попробуйте ещё раз.";
+  } finally {
+    if (button) button.disabled = false;
   }
 }
 </script>
