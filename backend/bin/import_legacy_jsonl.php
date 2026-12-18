@@ -195,7 +195,7 @@ function importCourseRow(MysqliConnection $pdo,string $sheet,array $p,int $row,s
             ->execute([uuid(),$cid,$legacy,$title,$url,$category]);return;
     }
     if($sheet==='Магазин'){
-        $image=(string)val($p,['image','картинка'],0,'');$title=(string)val($p,['title','name','название'],1,'Товар');$price=(int)val($p,['price','цена'],2,0);$description=(string)val($p,['description','описание'],3,'');
+        $image=(string)val($p,['image','картинка'],0,'');$title=(string)val($p,['title','name','название'],1,'Товар');$price=(int)val($p,['price','цена'],2,0);$description=(string)val($p,['description','подробное описание'],3,'');
         $pdo->prepare('INSERT INTO shop_items(id,course_id,legacy_id,image_url,title,description,price) VALUES(?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE image_url=VALUES(image_url),title=VALUES(title),description=VALUES(description),price=VALUES(price)')
             ->execute([uuid(),$cid,$legacy,$image,$title,$description,max(0,$price)]);return;
     }
