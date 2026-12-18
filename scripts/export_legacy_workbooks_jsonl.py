@@ -15,7 +15,7 @@ from typing import Any
 
 from openpyxl import load_workbook
 
-MAIN_SHEETS = {"Лист1", "Прогресс", "Поддержка", "Уведомления", "Доступ"}
+MAIN_SHEETS = {"Лист1", "Прогресс", "Поддержка", "Уведомления"}
 COURSE_SHEETS = {
     "Уроки", "ДЗ", "Материалы", "Магазин", "Слоты", "Группы",
     "Ачивки", "Заказы", "Ответы на форму (1)",
@@ -61,23 +61,13 @@ def export_workbook(path: Path, allowed: set[str], batch_id: str, output) -> int
             for source_row, values in enumerate(iterator, start=2):
                 if not any(v is not None and str(v).strip() for v in values):
                     continue
-                if name == "Доступ":
-                    # The legacy sheet stores plaintext passwords in column B.
-                    # Export identity and course permissions only; omit that column entirely.
-                    payload = {
-                        "legacy_login": json_value(values[0]) if len(values) > 0 else None,
-                        "display_name": json_value(values[2]) if len(values) > 2 else None,
-                        "courses": json_value(values[3]) if len(values) > 3 else None,
-                        "access_level": json_value(values[4]) if len(values) > 4 else "teacher",
-                    }
-                else:
-                    payload = {
-                        headers[i]: json_value(values[i]) if i < len(values) else None
-                        for i in range(len(headers))
-                    }
-                    # Keep source column order as well as header names: legacy Apps Script
-                    # sometimes reads fixed column positions even when headers are blank/misspelled.
-                    payload["_columns"] = [json_value(value) for value in values]
+                payload = {
+                    headers[i]: json_value(values[i]) if i < len(values) else None
+                    for i in range(len(headers))
+                }
+                # Keep source column order as well as header names: legacy Apps Script
+                # sometimes reads fixed column positions even when headers are blank/misspelled.
+                payload["_columns"] = [json_value(value) for value in values]
                 record = {
                     "batch_id": batch_id,
                     "source_file": path.name,
