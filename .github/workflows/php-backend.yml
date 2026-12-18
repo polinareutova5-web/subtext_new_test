@@ -36,7 +36,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
-          extensions: mysqli, mbstring, fileinfo, zip
+          extensions: mysqli, curl, mbstring, zip
       - name: Syntax check
         run: |
           find backend -type f -name "*.php" -print0 | xargs -0 -n1 php -l
@@ -76,6 +76,14 @@ jobs:
           php backend/tests/import_smoke.php
           php backend/bin/provision_student_accounts.php /tmp/subtext-ci-passwords.csv
           php backend/tests/provision_smoke.php /tmp/subtext-ci-passwords.csv
+          APP_ENV=staging APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php -S 127.0.0.1:8080 -t backend/public >/tmp/subtext-php-server.log 2>&1 &
+          SERVER_PID=$!
+          for attempt in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8080/api/index.php; then break; fi
+            sleep 1
+          done
+          APP_KEY=ci-test-secret-key-with-more-than-32-characters DB_HOST=127.0.0.1 DB_PORT=3306 DB_NAME=subtext_ci DB_USER=root DB_PASSWORD=root php backend/tests/api_smoke.php /tmp/subtext-ci-passwords.csv
+          kill "$SERVER_PID"
           rm -f /tmp/subtext-ci-passwords.csv
       - name: Check required migration tables
         run: |
