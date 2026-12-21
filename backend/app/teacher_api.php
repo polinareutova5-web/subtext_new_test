@@ -295,7 +295,7 @@ function teacherApi(string $action,array $input): never {
         if($courseIds){
             $q=db()->prepare('SELECT COUNT(DISTINCT sc.student_id) FROM student_courses sc WHERE sc.status="active" AND sc.course_id IN ('.placeholders(count($courseIds)).')');$q->execute($courseIds);$counts['students']=(int)$q->fetchColumn();
             $q=db()->prepare('SELECT COUNT(*) FROM homework_submissions WHERE '.$filter.' AND status="На проверке"');$q->execute($courseIds);$counts['homework']=(int)$q->fetchColumn();
-            $q=db()->prepare('SELECT COUNT(DISTINCT sm.id) FROM support_messages sm JOIN support_message_recipients r ON r.message_id=sm.id WHERE r.teacher_id=? AND r.status<>"answered"');$q->execute([$teacher['teacher_id']]);$counts['support']=(int)$q->fetchColumn();
+            $q=db()->prepare('SELECT COUNT(*) FROM support_messages WHERE answer IS NULL OR answer=""');$q->execute();$counts['support']=(int)$q->fetchColumn();
             $q=db()->prepare('SELECT COUNT(*) FROM individual_slots WHERE '.$filter.' AND status="booked"');$q->execute($courseIds);$counts['bookings']=(int)$q->fetchColumn();
         }
         jsonResponse(['success'=>true,'teacher'=>['name'=>$teacher['display_name'],'role'=>$teacher['role'],'accountType'=>$teacher['account_type']],'courses'=>$courses,'counts'=>$counts]);
@@ -341,21 +341,24 @@ function teacherApi(string $action,array $input): never {
     }
 
     if($action==='teacher_get_support'){
-        $sql='SELECT sm.id,sm.question,sm.answer,sm.created_at,sm.answered_at,s.legacy_id AS student_id,s.display_name,c.code AS course,r.status AS recipient_status
-            FROM support_message_recipients r JOIN support_messages sm ON sm.id=r.message_id
-            JOIN student_profiles s ON s.id=sm.student_id LEFT JOIN course_catalog c ON c.id=sm.course_id
-            WHERE r.teacher_id=? ORDER BY sm.created_at DESC LIMIT 300';
+        $sql='SELECT sm.id,sm.question,sm.answer,sm.created_at,sm.answered_at,s.legacy_id AS student_id,s.display_name,c.code AS course,
+            COALESCE(r.status,IF(sm.answer IS NULL OR sm.answer="","new","answered")) AS recipient_status
+            FROM support_messages sm JOIN student_profiles s ON s.id=sm.student_id
+            LEFT JOIN course_catalog c ON c.id=sm.course_id
+            LEFT JOIN support_message_recipients r ON r.message_id=sm.id AND r.teacher_id=?
+            WHERE s.is_active=1 ORDER BY sm.created_at DESC LIMIT 300';
         $q=db()->prepare($sql);$q->execute([$teacher['teacher_id']]);jsonResponse(['success'=>true,'messages'=>$q->fetchAll()]);
     }
 
     if($action==='teacher_reply_support'){
         $id=(string)($input['messageId'] ?? '');$answer=trim((string)($input['answer'] ?? ''));
         if($answer===''||mb_strlen($answer)>10000)jsonResponse(['success'=>false,'error'=>'Введите ответ (до 10 000 символов).'],400);
-        $q=db()->prepare('SELECT sm.id FROM support_messages sm JOIN support_message_recipients r ON r.message_id=sm.id WHERE sm.id=? AND r.teacher_id=? LIMIT 1');
-        $q->execute([$id,$teacher['teacher_id']]);if(!$q->fetch())jsonResponse(['success'=>false,'error'=>'Обращение не найдено или нет доступа.'],404);
+        $q=db()->prepare('SELECT id FROM support_messages WHERE id=? LIMIT 1');
+        $q->execute([$id]);if(!$q->fetch())jsonResponse(['success'=>false,'error'=>'Обращение не найдено.'],404);
         db()->prepare('UPDATE support_messages SET answer=?,answered_by_teacher_id=?,answered_at=UTC_TIMESTAMP(6) WHERE id=?')
             ->execute([$answer,$teacher['teacher_id'],$id]);
-        db()->prepare('UPDATE support_message_recipients SET status="answered" WHERE message_id=? AND teacher_id=?')->execute([$id,$teacher['teacher_id']]);
+        db()->prepare('INSERT INTO support_message_recipients(message_id,teacher_id,status) VALUES(?,?,"answered")
+            ON DUPLICATE KEY UPDATE status="answered"')->execute([$id,$teacher['teacher_id']]);
         audit((string)$teacher['account_id'],'teacher.support_replied','support_message',$id);
         jsonResponse(['success'=>true]);
     }
