@@ -157,7 +157,7 @@ window.teacherChangeOrder = async function (id, current) {
 
 
 window.showAdminCredential = function (title, login, password) {
-  const target = document.getElementById("admin-result");
+  const target = document.getElementById("admin-result") || document.getElementById("student-management-result");
   if (!target) return;
   const box = document.createElement("div");
   box.className = "credential-note";
@@ -193,7 +193,7 @@ window.teacherRenderStudentManagement = async function () {
       (selected.includes(c.code) ? ' checked' : '') + '> ' + esc(c.name) + '</label>'
     ).join("");
     const rows = data.students.map(s => {
-      const chosen = String(s.courses || "").split(", ").filter(Boolean);
+      const chosen = String(s.course_codes || "").split(",").filter(Boolean);
       return '<article class="admin-list-item">' +
         '<div class="welcome"><div><strong>' + esc(s.display_name) + '</strong> <span class="status">ID: ' + esc(s.legacy_id) + '</span>' +
         '<div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + (Number(s.is_active) ? "" : " · архивирован") + '</div></div>' +
