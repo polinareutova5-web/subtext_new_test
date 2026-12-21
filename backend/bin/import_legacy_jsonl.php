@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 // Idempotent importer for JSONL created by scripts/export_legacy_workbooks_jsonl.py.
-// Default is dry-run. Use --apply only with a fresh staging database and a verified backup.
+// Default is dry-run. Writes require both --apply and the explicit --allow-legacy-import opt-in.
 require_once __DIR__ . '/../app/bootstrap.php';
 
 $importStats=[];
@@ -10,10 +10,15 @@ function statAdd(string $key,int $amount=1): void { global $importStats; $import
 
 if (PHP_SAPI !== 'cli') { fwrite(STDERR, "CLI only.\n"); exit(1); }
 if ($argc < 3) {
-    fwrite(STDERR, "Usage: php import_legacy_jsonl.php <export.jsonl> <course-code> [--apply]\n");
+    fwrite(STDERR, "Usage: php import_legacy_jsonl.php <export.jsonl> <course-code> [--apply --allow-legacy-import]\n");
     exit(2);
 }
 $inputPath=$argv[1]; $defaultCourse=normalizeCourse($argv[2]); $apply=in_array('--apply',$argv,true);
+$allowLegacyImport=in_array('--allow-legacy-import',$argv,true);
+if($apply&&!$allowLegacyImport){
+    fwrite(STDERR,"Legacy data import is disabled by default. Add --allow-legacy-import only for an explicitly approved migration.\n");
+    exit(2);
+}
 if(!is_file($inputPath)||!is_readable($inputPath)){fwrite(STDERR,"JSONL file is not readable.\n");exit(2);}
 
 function val(array $p, array $names, int $column, mixed $fallback=null): mixed {
