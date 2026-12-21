@@ -10,8 +10,9 @@ This folder contains the replacement PHP + MySQL backend and isolated student/te
 - Student-only API responses scoped to the authenticated student's active enrolments.
 - Cabinet payload, notifications, support, slots, group bookings, homework submission and shop purchase actions.
 - Teacher workspace for student progress, homework review, support replies, schedules, lessons, materials, shop, achievements and orders.
-- Owner/admin workspace for creating courses, adding students, assigning subjects and provisioning teacher accounts with one-time temporary passwords.
-- Student enrolment and teacher course permissions remain separate; no teacher/student pairing is guessed from a subject.
+- Shared teacher workspace: every teacher can view all active courses and student cabinets, create and edit student profiles, assign subjects, reset student passwords, and archive/restore student access.
+- Owner/admin workspace for creating courses and provisioning teacher accounts; only the owner can create additional administrators.
+- Student enrolment is independent of teacher assignment; teachers have global access because this is an explicit platform permission.
 
 ## Requirements
 
@@ -35,7 +36,7 @@ Keep backend/app/, backend/config.local.php, backend/.env, SQL dumps, logs and h
 Copy config.local.example.php to config.local.php and fill it in, keeping it outside the public document root, or set the same values as process environment variables. config.local.php is ignored by Git. The PHP bootstrap does not parse .env files.
 
 Required values:
-- APP_KEY: at least 32 random bytes; keep private and stable.
+- APP_KEY: at least 32 random bytes; keep private and stable. Generate on the host with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`.
 - DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD.
 - HOMEWORK_STORAGE_PATH: private writable folder outside public/.
 
@@ -43,9 +44,9 @@ Never commit real secrets. Use a dedicated least-privilege MySQL application acc
 
 ## Database setup
 
-Create an empty staging database and apply database/mysql/001_schema.sql.
+Create a new, empty Subtext database. Apply the schema with `php backend/bin/install_database.php` from the project root (SSH), or import `database/mysql/001_schema.sql` through phpMyAdmin if SSH is unavailable.
 
-Do not run this against a live database. The schema creates the student cabinet's normalized course-based records, teacher course permissions, authentication/session tables, import staging and audit log. It intentionally does not create real student or teacher accounts.
+Do not run this against an existing production database. The schema creates the student cabinet's normalized course-based records, authentication/session tables and audit log. It seeds only the general course catalogue; it creates no real student or teacher accounts and imports no personal records.
 
 ## Student account provisioning
 
@@ -68,7 +69,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 - No database has been provisioned or populated.
 - No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
 - The isolated `backend/public/student/` pages use the PHP API. Repository-root pages remain separate until the REG.RU staging deployment is verified.
-- Teacher and admin workspaces are implemented in the isolated staging pages. Regular teachers see only assigned courses; administrators see all active courses. Only the owner can create another administrator. Arbitrary spreadsheet/SQL editing is intentionally not carried forward.
+- Every teacher can access all active courses and all student cabinets. Teachers can manage student profiles, course enrolments, password resets and account archiving. Platform course creation and teacher-account administration remain owner/admin-only; only the owner can create administrators.
 - Homework file storage requires a private writable path. DOCX/PPTX archive structures are validated without requiring the optional PHP ZIP extension. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
 - Password reset / invitation delivery and one-time temporary password distribution must be completed before the production cutover.
 
@@ -85,22 +86,11 @@ The authenticated student ID is always resolved from the session. A browser-supp
 9. Test on the actual REG.RU hosting plan before production deployment.
 
 
-## Workbook migration tools
+## Personal data setup (clean start)
 
-1. Export only the approved sheets to a private JSONL file (the entire `Доступ` sheet is excluded):
-   `python scripts/export_legacy_workbooks_jsonl.py --main /private/Subtext_main.xlsx --course /private/Subtext_english.xlsx --batch-id 2026-12-18 --output /private/subtext-export.jsonl`
-2. Run a dry-run report:
-   `php backend/bin/import_legacy_jsonl.php /private/subtext-export.jsonl english`
-3. Apply only to the staging database after reviewing the dry-run counts:
-   `php backend/bin/import_legacy_jsonl.php /private/subtext-export.jsonl english --apply`
-4. Provision student accounts after the normalized student profiles have been imported:
-   `php backend/bin/provision_student_accounts.php /private/student-initial-passwords.csv`
+No personal data is being migrated from the old Google Sheets or workbooks. Do not run the legacy workbook exporter or importer for the REG.RU installation. Do not copy old student lists, passwords, homework, schedules, support messages, orders, achievements or contest history into the new database.
 
-The exporter allowlists only student, progress, support, notification and course-operation sheets. It excludes the entire Доступ sheet, the private CRM notebook and the accounting sheet. The importer independently rejects any JSONL containing Доступ, База данных учеников or Бухгалтерия. The importer stores raw allowlisted rows in private staging and transforms the known fields into MySQL relations. It is designed to be re-runnable using legacy row keys.
-
-Do not commit the private JSONL export or the temporary-password CSV. Keep them outside the repository and public document root, transfer credentials through a controlled channel, then securely delete the temporary export. Do not use production data until the staging importer and student, teacher, admin and contest workflows have been validated.
-
-
+The fresh schema seeds only the general course catalogue. Create all student and teacher accounts again from the new teacher workspace. The legacy importer and synthetic CI fixture remain in the repository for development tests only; they are not part of the live setup procedure.
 
 ## Initial owner and administration
 
@@ -153,7 +143,7 @@ Use an absolute path in a private writable directory outside `backend/public/`. 
 
 The **Управление** tab is visible only to owner/admin accounts. It allows an administrator to create course codes, create students and assign one or more subjects, assign another subject to an existing student, and create teacher accounts. Only the owner can create administrator accounts. Temporary passwords are displayed once in the authenticated admin page; only password hashes are stored in MySQL. Every new account must change its password at first sign-in.
 
-Regular teachers can only see and work with their assigned courses. Administrators can see all active courses. No teacher/student pairing is guessed from a course name. Do not reuse plaintext passwords from the old access sheet.
+Every teacher can see and work with all active courses and student cabinets, as explicitly requested. Teachers can create/edit/archive/restore students and reset their temporary passwords. Only owner/admin accounts can create courses and teacher accounts; only the owner can create administrators. Do not reuse plaintext passwords from the old access sheet.
 
 ## Winter Wish Contest
 
