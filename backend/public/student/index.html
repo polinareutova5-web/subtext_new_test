@@ -420,6 +420,24 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
 .orb {border-color:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 22px 62px rgba(4,44,86,.24)}
 @media(max-width:640px){.card{padding:3rem 1.45rem 2.2rem;border-radius:30px}.page-shell{min-height:100vh}}
 
+
+/* Accessible password controls and compact first-login dialog */
+.password-field { position:relative; width:100%; display:flex; align-items:center; margin-bottom:1rem; }
+.password-field input { margin:0; padding-right:4.2rem; }
+.password-toggle { position:absolute; right:.55rem; top:50%; transform:translateY(-50%); width:auto; min-width:3.1rem; min-height:2.7rem; padding:.45rem .65rem; border:1px solid rgba(22,119,255,.16); border-radius:12px; background:#edf7ff; color:#124fae; box-shadow:none; font-size:.82rem; }
+.password-toggle::after { display:none; }
+.password-toggle:hover,.password-toggle:focus-visible { transform:translateY(-50%); box-shadow:0 0 0 3px rgba(53,216,255,.2); }
+.password-change-overlay { position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; overflow-y:auto; padding:18px; background:rgba(3,16,35,.72); backdrop-filter:blur(8px); }
+.password-change-card { width:min(100%,430px); max-height:calc(100vh - 36px); overflow-y:auto; padding:clamp(1.25rem,4vw,2rem); border:1px solid rgba(255,255,255,.85); border-radius:24px; background:#fff; color:var(--text); text-align:left; box-shadow:0 24px 80px rgba(0,0,0,.3); }
+.password-change-card h2 { margin:0 0 .55rem; color:#123d6b; font-size:1.35rem; }
+.password-change-card p { margin:0 0 1rem; color:var(--muted); font-size:.9rem; line-height:1.5; }
+.password-change-card input { font-size:16px; }
+.password-change-card button[type=submit] { margin-top:.25rem; }
+.password-change-card .password-help { margin:.25rem 0 .8rem; font-size:.78rem; }
+.password-change-card .close-note { margin-top:.8rem; font-size:.75rem; text-align:center; }
+@media(max-width:480px) { .password-change-card { border-radius:18px; padding:1.15rem; } .teacher-link { top:12px; right:12px; padding:8px 12px; font-size:.75rem; } }
+@media(prefers-reduced-motion:reduce) { .password-change-overlay { backdrop-filter:none; } }
+
 </style>
 </head>
 
@@ -447,19 +465,32 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
     <div class="logo">Subtext</div>
     <div class="subtitle">Введите ID и пароль, чтобы открыть личный кабинет</div>
 
-    <div class="form-wrap">
-      <input type="text" id="idInput" placeholder="Введите ваш ID" autocomplete="username">
-      <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password">
-      <button onclick="enterById()">Войти</button>
+    <div class="form-wrap" id="loginForm">
+      <input type="text" id="idInput" placeholder="Введите ваш ID" autocomplete="username" aria-label="ID ученика">
+      <div class="password-field">
+        <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password" aria-label="Пароль">
+        <button class="password-toggle" type="button" onclick="togglePasswordVisibility('passwordInput', this)" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+      </div>
+      <button type="button" onclick="enterById()">Войти</button>
     </div>
 
-    <div id="passwordChangePanel" class="form-wrap" style="display:none;margin-top:14px">
-      <p>При первом входе придумайте новый постоянный пароль.</p>
-      <input type="password" id="newPassword" placeholder="Новый пароль (не менее 10 символов)" autocomplete="new-password">
-      <input type="password" id="confirmPassword" placeholder="Повторите новый пароль" autocomplete="new-password">
-      <button type="button" onclick="changeTemporaryPassword()">Сохранить новый пароль</button>
+    <div id="passwordChangePanel" class="password-change-overlay" role="dialog" aria-modal="true" aria-labelledby="passwordChangeTitle" aria-describedby="passwordChangeDescription">
+      <div class="password-change-card">
+        <h2 id="passwordChangeTitle">Создайте постоянный пароль</h2>
+        <p id="passwordChangeDescription">При первом входе нужно заменить временный пароль. Придумайте пароль длиной не менее 10 символов.</p>
+        <div class="password-field">
+          <input type="password" id="newPassword" placeholder="Новый пароль" autocomplete="new-password" aria-label="Новый пароль">
+          <button class="password-toggle" type="button" onclick="togglePasswordVisibility('newPassword', this)" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        <div class="password-field">
+          <input type="password" id="confirmPassword" placeholder="Повторите новый пароль" autocomplete="new-password" aria-label="Повторите новый пароль">
+          <button class="password-toggle" type="button" onclick="togglePasswordVisibility('confirmPassword', this)" aria-label="Показать пароль" aria-pressed="false">Показать</button>
+        </div>
+        <button type="button" onclick="changeTemporaryPassword()">Сохранить новый пароль</button>
+        <p class="close-note">После сохранения откроется личный кабинет.</p>
+      </div>
     </div>
-    <div id="errorMsg" class="error"></div>
+    <div id="errorMsg" class="error" role="alert" aria-live="polite"></div>
     <div class="hint">Введите ID и индивидуальный пароль, выданные преподавателем</div>
   </div>
 </div>
@@ -503,7 +534,7 @@ function addSeptemberLeaves() {
 
 addSeptemberLeaves();
 
-function toggleLamp() {
+function togglePasswordVisibility(inputId, button) {\n  const input = document.getElementById(inputId);\n  if (!input) return;\n  const visible = input.type === "password";\n  input.type = visible ? "text" : "password";\n  if (button) {\n    button.textContent = visible ? "Скрыть" : "Показать";\n    button.setAttribute("aria-label", visible ? "Скрыть пароль" : "Показать пароль");\n    button.setAttribute("aria-pressed", visible ? "true" : "false");\n  }\n}\n\nfunction toggleLamp() {
   isOn = !isOn;
   body.setAttribute("data-on", isOn);
   root.style.setProperty("--lamp-on", isOn ? 1 : 0);
@@ -515,7 +546,7 @@ async function enterById() {
   const errorEl = document.getElementById("errorMsg");
   errorEl.textContent = "";
   if (!id || !password) { errorEl.textContent = "Введите ID и пароль"; return; }
-  const button = document.querySelector(".form-wrap button");
+  const button = document.querySelector("#loginForm button[type=button]");
   if (button) button.disabled = true;
   try {
     const res = await fetch(STUDENT_AUTH_URL, {
@@ -531,10 +562,10 @@ async function enterById() {
     sessionStorage.setItem("subtext_student_id", String(data.user?.id || ""));
     sessionStorage.setItem("subtext_legacy_id", String(data.user?.id || id));
     if (data.must_change_password) {
-      document.getElementById("passwordChangePanel").style.display = "flex";
+      document.getElementById("passwordChangePanel").style.display = "flex";\n      document.getElementById("loginForm").style.display = "none";\n      document.getElementById("newPassword").focus();
       document.getElementById("passwordInput").disabled = true;
       document.getElementById("idInput").disabled = true;
-      document.querySelector(".form-wrap button").style.display = "none";
+      
       errorEl.textContent = "Для безопасности сначала установите новый пароль.";
       return;
     }
