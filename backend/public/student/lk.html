@@ -451,6 +451,11 @@
       box-shadow: 0 20px 48px rgba(22, 119, 255, 0.24), 0 0 0 8px rgba(255, 255, 255, 0.42);
     }
 
+    
+    .avatar-edit-button { display:inline-flex; align-items:center; justify-content:center; gap:.4rem; margin-top:.75rem; padding:.58rem .95rem; border:1px solid rgba(22,119,255,.2); border-radius:999px; background:rgba(255,255,255,.88); color:var(--blue); font:600 .82rem Poppins,sans-serif; cursor:pointer; box-shadow:0 8px 18px rgba(22,119,255,.1); }
+    .avatar-edit-button:hover,.avatar-edit-button:focus-visible { outline:3px solid rgba(53,216,255,.28); outline-offset:2px; }
+    .avatar-edit-status { min-height:1.2em; margin:.45rem 0 0; color:var(--muted); font-size:.75rem; text-align:center; }
+
     .avatar-img {
       width: 112px;
       height: 112px;
@@ -1628,6 +1633,11 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
         <div class="profile-main">
           <div class="avatar-wrap">
             <img id="avatar-img" class="avatar-img" alt="Аватар ученика">
+          </div>
+          <div style="text-align:center">
+            <input id="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="changeStudentAvatar(this)">
+            <button type="button" class="avatar-edit-button" onclick="document.getElementById('avatar-file-input').click()">Изменить аватар</button>
+            <p id="avatar-edit-status" class="avatar-edit-status" role="status" aria-live="polite"></p>
           </div>
 
           <div class="profile-copy">
