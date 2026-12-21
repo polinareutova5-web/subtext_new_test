@@ -2,8 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Teacher API. Every data query is scoped to server-side teacher_courses.
- * The browser never supplies an access level or a trusted teacher identity.
+ * Teacher API. All active teachers share access to active courses and student cabinets.
+ * Platform administration remains restricted to owner/admin accounts; identities are always session-derived.
  */
 function teacherIssueSession(string $accountId): void {
     issueSession($accountId);
@@ -105,7 +105,7 @@ function teacherApi(string $action,array $input): never {
         $actor=(string)$teacher['account_id'];
         if($action==='teacher_admin_get_overview'){
             $q=db()->prepare('SELECT id,code,name,sort_order FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');$q->execute();$adminCourses=$q->fetchAll();
-            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.is_active,
+            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.is_active,s.coins,s.lessons_remaining,
                 GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses,
                 GROUP_CONCAT(DISTINCT c.code ORDER BY c.sort_order SEPARATOR ",") AS course_codes
                 FROM student_profiles s LEFT JOIN student_courses sc ON sc.student_id=s.id AND sc.status="active"
@@ -168,8 +168,11 @@ function teacherApi(string $action,array $input): never {
         if($action==='teacher_admin_update_student'){
             $studentId=trim((string)($input['studentId']??''));$legacyId=trim((string)($input['legacyId']??''));
             $displayName=trim((string)($input['displayName']??''));$courseCodes=$input['courseCodes']??[];
+            $coins=filter_var($input['coins']??0,FILTER_VALIDATE_INT);$lessonsRaw=$input['lessonsRemaining']??null;
+            $lessonsRemaining=($lessonsRaw===null||$lessonsRaw==='')?null:filter_var($lessonsRaw,FILTER_VALIDATE_INT);
             if($studentId===''||!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/',$legacyId)||$displayName===''||
-                mb_strlen($displayName)>190||!is_array($courseCodes)||count($courseCodes)>30){
+                mb_strlen($displayName)>190||!is_array($courseCodes)||count($courseCodes)>30||
+                $coins===false||$coins<0||$coins>100000000||($lessonsRaw!==null&&$lessonsRaw!==''&&($lessonsRemaining===false||$lessonsRemaining<0||$lessonsRemaining>1000000))){
                 jsonResponse(['success'=>false,'error'=>'Проверьте ID, имя и список предметов ученика.'],400);
             }
             $courseCodes=array_values(array_unique(array_map(fn($v)=>strtolower(trim((string)$v)),$courseCodes)));
@@ -187,7 +190,7 @@ function teacherApi(string $action,array $input): never {
             }else{$selected=[];}
             db()->beginTransaction();
             try{
-                db()->prepare('UPDATE student_profiles SET legacy_id=?,display_name=? WHERE id=?')->execute([$legacyId,$displayName,$studentId]);
+                db()->prepare('UPDATE student_profiles SET legacy_id=?,display_name=?,coins=?,lessons_remaining=? WHERE id=?')->execute([$legacyId,$displayName,$coins,$lessonsRemaining,$studentId]);
                 db()->prepare('UPDATE auth_accounts SET login_normalized=? WHERE student_id=?')->execute([$login,$studentId]);
                 db()->prepare('UPDATE student_courses SET status="inactive" WHERE student_id=?')->execute([$studentId]);
                 $enrol=db()->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active")
