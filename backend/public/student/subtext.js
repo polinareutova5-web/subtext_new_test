@@ -212,8 +212,8 @@ function renderCourseProgressMeta(course = getCurrentCourse()) {
   const rankText = String(rankValue).trim();
   const looksLikeNumber = /^\d+$/.test(rankText);
   rankEl.innerHTML = looksLikeNumber
-    ? `<strong>${escapeHtml(rankText)} место</strong> по школе · ${escapeHtml(courseLabel)}`
-    : `${escapeHtml(rankText)} · ${escapeHtml(courseLabel)}`;
+    ? `<strong>${escapeHtml(rankText)} место</strong> по школе — ${escapeHtml(courseLabel)}`
+    : `${escapeHtml(rankText)} — ${escapeHtml(courseLabel)}`;
 }
 
 function unlockNotificationSound() {
@@ -930,6 +930,46 @@ if (lessonLinkEl) {
     setText("loading", `❌ ${e.message}`);
    }
  }
+
+
+async function changeStudentAvatar(input) {
+  const file = input?.files?.[0];
+  const status = document.getElementById("avatar-edit-status");
+  if (!file) return;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+    if (status) status.textContent = "Выберите изображение JPG, PNG или WEBP.";
+    input.value = "";
+    return;
+  }
+  if (file.size > 1.5 * 1024 * 1024) {
+    if (status) status.textContent = "Размер изображения должен быть не больше 1,5 МБ.";
+    input.value = "";
+    return;
+  }
+  if (status) status.textContent = "Сохраняем аватар…";
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Не удалось прочитать изображение."));
+      reader.readAsDataURL(file);
+    });
+    const response = await authorizedFetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "update_avatar", image: dataUrl })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Не удалось сохранить аватар.");
+    const avatarImg = document.getElementById("avatar-img");
+    if (avatarImg) avatarImg.src = data.avatarUrl + (data.avatarUrl.includes("?") ? "&" : "?") + "v=" + Date.now();
+    if (cabinetData?.user) cabinetData.user.avatarUrl = data.avatarUrl;
+    if (status) status.textContent = "Аватар успешно обновлён.";
+  } catch (error) {
+    if (status) status.textContent = error.message || "Ошибка при сохранении аватара.";
+  } finally {
+    input.value = "";
+  }
+}
 
 function renderProgress(progress) {
   const progressValue = Math.min(Number(progress) || 0, 100);
