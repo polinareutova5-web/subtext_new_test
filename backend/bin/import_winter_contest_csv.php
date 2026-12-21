@@ -2,8 +2,9 @@
 declare(strict_types=1);
 require_once __DIR__.'/../app/bootstrap.php';
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
-if($argc<2){fwrite(STDERR,"Usage: php import_winter_contest_csv.php <export.csv> [--apply]\n");exit(2);}
-$path=$argv[1];$apply=in_array('--apply',$argv,true);
+if($argc<2){fwrite(STDERR,"Usage: php import_winter_contest_csv.php <export.csv> [--apply --allow-contest-import]\n");exit(2);}
+$path=$argv[1];$apply=in_array('--apply',$argv,true);$allowImport=in_array('--allow-contest-import',$argv,true);
+if($apply&&!$allowImport){fwrite(STDERR,"Contest history import is disabled by default. This project starts with an empty contest history.\n");exit(2);}
 if(!is_file($path)||!is_readable($path)){fwrite(STDERR,"CSV file is not readable.\n");exit(2);}
 $fh=fopen($path,'r');$headers=fgetcsv($fh);
 if(!$headers){fwrite(STDERR,"CSV is empty.\n");exit(2);}
