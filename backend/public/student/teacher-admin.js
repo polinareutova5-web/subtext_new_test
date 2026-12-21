@@ -196,7 +196,7 @@ window.teacherRenderStudentManagement = async function () {
       const chosen = String(s.course_codes || "").split(",").filter(Boolean);
       return '<article class="admin-list-item">' +
         '<div class="welcome"><div><strong>' + esc(s.display_name) + '</strong> <span class="status">ID: ' + esc(s.legacy_id) + '</span>' +
-        '<div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + (Number(s.is_active) ? "" : " · архивирован") + '</div></div>' +
+        '<div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + ' · Монеты: ' + esc(s.coins ?? 0) + ' · Осталось уроков: ' + esc(s.lessons_remaining ?? "не указано") + (Number(s.is_active) ? "" : " · архивирован") + '</div></div>' +
         '<div class="toolbar"><button type="button" data-edit-student="' + esc(s.id) + '">Изменить</button>' +
         '<button type="button" data-reset-student="' + esc(s.id) + '">Сбросить пароль</button>' +
         (Number(s.is_active) ? '<button type="button" class="danger" data-archive-student="' + esc(s.id) + '">Удалить из активных</button>' :
@@ -227,9 +227,11 @@ window.teacherRenderStudentManagement = async function () {
       const student = data.students.find(s => s.id === button.dataset.editStudent); if (!student) return;
       const legacyId = prompt("Логин / ID ученика:", student.legacy_id); if (legacyId === null) return;
       const displayName = prompt("Имя ученика:", student.display_name); if (displayName === null) return;
+      const coins = prompt("Баланс монет:", student.coins ?? 0); if (coins === null) return;
+      const lessonsRemaining = prompt("Осталось уроков (пусто — не указано):", student.lessons_remaining ?? ""); if (lessonsRemaining === null) return;
       try {
         const courseCodes = [...root.querySelectorAll('form[data-student-courses="' + student.id + '"] input:checked')].map(x => x.value);
-        await api("teacher_admin_update_student", {studentId:student.id,legacyId,displayName,courseCodes});
+        await api("teacher_admin_update_student", {studentId:student.id,legacyId,displayName,coins:Number(coins),lessonsRemaining,courseCodes});
         await teacherRenderStudentManagement();
       } catch (error) { alert(error.message); }
     }));
@@ -238,7 +240,7 @@ window.teacherRenderStudentManagement = async function () {
       const courseCodes = [...form.querySelectorAll('input:checked')].map(x => x.value);
       const student = data.students.find(s => s.id === studentId);
       try {
-        await api("teacher_admin_update_student", {studentId,legacyId:student.legacy_id,displayName:student.display_name,courseCodes});
+        await api("teacher_admin_update_student", {studentId,legacyId:student.legacy_id,displayName:student.display_name,coins:Number(student.coins ?? 0),lessonsRemaining:student.lessons_remaining ?? "",courseCodes});
         await teacherRenderStudentManagement();
       } catch (error) { alert(error.message); }
     }));
