@@ -183,6 +183,45 @@ function runAction(string $action, array $input, array $student, array $enrollme
     $pdo=db(); $studentId=$student['student_id']; $courseIds=courseIds($enrollments);
     [$filter,$filterArgs]=courseFilter($enrollments);
     if(in_array($action,['get_cabinet','get_student','get_data'],true)) jsonResponse(cabinetPayload($student,$enrollments));
+
+    if($action==='update_avatar') {
+        $data=(string)($input['image'] ?? '');
+        if(!preg_match('#^data:image/(jpeg|png|webp);base64,#',$data,$match)) {
+            jsonResponse(['success'=>false,'error'=>'Загрузите изображение JPG, PNG или WEBP.'],415);
+        }
+        $encoded=substr($data,strlen($match[0]));
+        $bytes=base64_decode($encoded,true);
+        if($bytes===false || strlen($bytes)===0) jsonResponse(['success'=>false,'error'=>'Не удалось прочитать изображение.'],400);
+        if(strlen($bytes)>1572864) jsonResponse(['success'=>false,'error'=>'Изображение должно быть не больше 1,5 МБ.'],413);
+        $imageInfo=@getimagesizefromstring($bytes);
+        $mime=$imageInfo['mime'] ?? '';
+        $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+        if(!$imageInfo || !isset($extensions[$mime]) || $mime!=='image/'.$match[1] && !($match[1]==='jpeg' && $mime==='image/jpeg')) {
+            jsonResponse(['success'=>false,'error'=>'Файл не является поддерживаемым изображением.'],415);
+        }
+        if(($imageInfo[0] ?? 0)>4000 || ($imageInfo[1] ?? 0)>4000) {
+            jsonResponse(['success'=>false,'error'=>'Слишком большое разрешение изображения.'],413);
+        }
+        $directory=dirname(__DIR__).'/uploads/avatars';
+        if(!is_dir($directory) && !mkdir($directory,0755,true) && !is_dir($directory)) {
+            jsonResponse(['success'=>false,'error'=>'Не удалось создать папку для аватаров.'],500);
+        }
+        $guard=$directory.'/.htaccess';
+        if(!is_file($guard)) @file_put_contents($guard,"Options -Indexes\\n<FilesMatch \\\"\\.(php|phtml|phar)$\\\">\\nRequire all denied\\n</FilesMatch>\\n");
+        $extension=$extensions[$mime];
+        $filename=bin2hex(random_bytes(16)).'.'.$extension;
+        $target=$directory.'/'.$filename;
+        if(file_put_contents($target,$bytes,LOCK_EX)===false) jsonResponse(['success'=>false,'error'=>'Не удалось сохранить изображение.'],500);
+        $avatarUrl='/uploads/avatars/'.$filename;
+        $pdo->prepare('UPDATE student_profiles SET avatar_url=? WHERE id=? AND is_active=1')->execute([$avatarUrl,$studentId]);
+        $oldAvatar=(string)($student['avatar_url'] ?? '');
+        if(str_starts_with($oldAvatar,'/uploads/avatars/')) {
+            $oldName=basename($oldAvatar);
+            if($oldName!=='' && $oldName!==$filename) @unlink($directory.'/'.$oldName);
+        }
+        audit((string)$student['account_id'],'student.avatar_updated','student',(string)$studentId);
+        jsonResponse(['success'=>true,'avatarUrl'=>$avatarUrl]);
+    }
     if($action==='get_notifications') jsonResponse(['success'=>true,'notifications'=>notificationList($student,$enrollments)]);
     if($action==='mark_notifications_read') {
         if(!$courseIds) jsonResponse(['success'=>true]);
