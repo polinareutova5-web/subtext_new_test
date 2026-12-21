@@ -35,13 +35,10 @@ function currentTeacher(bool $allowPasswordChange = false): array {
 }
 
 function teacherAllowedCourses(array $teacher): array {
-    if(in_array($teacher['account_type'],['owner','admin'],true)){
-        $q=db()->prepare('SELECT id,code,name FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');
-        $q->execute();return $q->fetchAll();
-    }
-    $q=db()->prepare('SELECT c.id,c.code,c.name FROM teacher_courses tc JOIN course_catalog c ON c.id=tc.course_id
-        WHERE tc.teacher_id=? AND tc.is_active=1 AND c.is_active=1 ORDER BY c.sort_order,c.name');
-    $q->execute([$teacher['teacher_id']]);return $q->fetchAll();
+    // The platform owner explicitly requested a shared teaching workspace:
+    // every active teacher can access all active courses and student records.
+    $q=db()->prepare('SELECT id,code,name FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');
+    $q->execute();return $q->fetchAll();
 }
 
 function teacherCourseScope(array $teacher, string $requestedCode=''): array {
@@ -97,10 +94,13 @@ function teacherApi(string $action,array $input): never {
 
     $teacher=currentTeacher();
 
-    // Owner/admin workspace: all permissions are checked on the server, never trusted from the browser.
+    // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
-        if(!in_array($teacher['account_type'],['owner','admin'],true)){
-            jsonResponse(['success'=>false,'error'=>'Этот раздел доступен только администратору.'],403);
+        $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password'];
+        $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
+        if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
+            jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
         }
         $actor=(string)$teacher['account_id'];
         if($action==='teacher_admin_get_overview'){
@@ -109,12 +109,15 @@ function teacherApi(string $action,array $input): never {
                 FROM student_profiles s LEFT JOIN student_courses sc ON sc.student_id=s.id AND sc.status="active"
                 LEFT JOIN course_catalog c ON c.id=sc.course_id AND c.is_active=1
                 GROUP BY s.id ORDER BY s.display_name LIMIT 1000');$q->execute();$adminStudents=$q->fetchAll();
-            $q=db()->prepare('SELECT t.id,t.display_name,t.legacy_login,t.role,t.is_active,a.account_type,
-                GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses
-                FROM teacher_profiles t LEFT JOIN auth_accounts a ON a.teacher_id=t.id
-                LEFT JOIN teacher_courses tc ON tc.teacher_id=t.id AND tc.is_active=1
-                LEFT JOIN course_catalog c ON c.id=tc.course_id AND c.is_active=1
-                GROUP BY t.id,a.account_type ORDER BY t.display_name LIMIT 500');$q->execute();$adminTeachers=$q->fetchAll();
+            $adminTeachers=[];
+            if($isOwnerAdmin){
+                $q=db()->prepare('SELECT t.id,t.display_name,t.legacy_login,t.role,t.is_active,a.account_type,
+                    GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses
+                    FROM teacher_profiles t LEFT JOIN auth_accounts a ON a.teacher_id=t.id
+                    LEFT JOIN teacher_courses tc ON tc.teacher_id=t.id AND tc.is_active=1
+                    LEFT JOIN course_catalog c ON c.id=tc.course_id AND c.is_active=1
+                    GROUP BY t.id,a.account_type ORDER BY t.display_name LIMIT 500');$q->execute();$adminTeachers=$q->fetchAll();
+            }
             jsonResponse(['success'=>true,'courses'=>$adminCourses,'students'=>$adminStudents,'teachers'=>$adminTeachers]);
         }
 
@@ -158,6 +161,76 @@ function teacherApi(string $action,array $input): never {
             }catch(Throwable $e){db()->rollBack();throw $e;}
             jsonResponse(['success'=>true,'student'=>['id'=>$studentId,'legacyId'=>$legacyId,'displayName'=>$displayName],
                 'temporaryPassword'=>$temporaryPassword,'mustChangePassword'=>true]);
+        }
+
+        if($action==='teacher_admin_update_student'){
+            $studentId=trim((string)($input['studentId']??''));$legacyId=trim((string)($input['legacyId']??''));
+            $displayName=trim((string)($input['displayName']??''));$courseCodes=$input['courseCodes']??[];
+            if($studentId===''||!preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{1,99}$/',$legacyId)||$displayName===''||
+                mb_strlen($displayName)>190||!is_array($courseCodes)||count($courseCodes)>30){
+                jsonResponse(['success'=>false,'error'=>'Проверьте ID, имя и список предметов ученика.'],400);
+            }
+            $courseCodes=array_values(array_unique(array_map(fn($v)=>strtolower(trim((string)$v)),$courseCodes)));
+            $q=db()->prepare('SELECT id FROM student_profiles WHERE id=?');$q->execute([$studentId]);
+            if(!$q->fetch())jsonResponse(['success'=>false,'error'=>'Ученик не найден.'],404);
+            $q=db()->prepare('SELECT id FROM student_profiles WHERE legacy_id=? AND id<>?');$q->execute([$legacyId,$studentId]);
+            if($q->fetch())jsonResponse(['success'=>false,'error'=>'Этот ID уже занят другим учеником.'],409);
+            $login=mb_strtolower($legacyId);
+            $q=db()->prepare('SELECT id FROM auth_accounts WHERE login_normalized=? AND student_id<>?');$q->execute([$login,$studentId]);
+            if($q->fetch())jsonResponse(['success'=>false,'error'=>'Этот логин уже используется.'],409);
+            if($courseCodes){
+                $q=db()->prepare('SELECT id,code FROM course_catalog WHERE is_active=1 AND code IN ('.placeholders(count($courseCodes)).')');
+                $q->execute($courseCodes);$selected=$q->fetchAll();
+                if(count($selected)!==count($courseCodes))jsonResponse(['success'=>false,'error'=>'Один или несколько предметов не найдены.'],400);
+            }else{$selected=[];}
+            db()->beginTransaction();
+            try{
+                db()->prepare('UPDATE student_profiles SET legacy_id=?,display_name=? WHERE id=?')->execute([$legacyId,$displayName,$studentId]);
+                db()->prepare('UPDATE auth_accounts SET login_normalized=? WHERE student_id=?')->execute([$login,$studentId]);
+                db()->prepare('UPDATE student_courses SET status="inactive" WHERE student_id=?')->execute([$studentId]);
+                $enrol=db()->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active")
+                    ON DUPLICATE KEY UPDATE status="active"');
+                foreach($selected as $course)$enrol->execute([uuid(),$studentId,$course['id']]);
+                audit($actor,'teacher.student_updated','student',$studentId,['courses'=>array_column($selected,'code')]);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true]);
+        }
+
+        if($action==='teacher_admin_delete_student'||$action==='teacher_admin_restore_student'){
+            $studentId=trim((string)($input['studentId']??''));
+            if($studentId==='')jsonResponse(['success'=>false,'error'=>'Не выбран ученик.'],400);
+            $active=$action==='teacher_admin_restore_student'?1:0;
+            db()->beginTransaction();
+            try{
+                $q=db()->prepare('SELECT id FROM student_profiles WHERE id=? FOR UPDATE');$q->execute([$studentId]);
+                if(!$q->fetch())jsonResponse(['success'=>false,'error'=>'Ученик не найден.'],404);
+                db()->prepare('UPDATE student_profiles SET is_active=? WHERE id=?')->execute([$active,$studentId]);
+                db()->prepare('UPDATE auth_accounts SET is_active=? WHERE student_id=?')->execute([$active,$studentId]);
+                if(!$active)db()->prepare('DELETE x FROM auth_sessions x JOIN auth_accounts a ON a.id=x.account_id WHERE a.student_id=?')->execute([$studentId]);
+                audit($actor,$active?'teacher.student_restored':'teacher.student_archived','student',$studentId);
+                db()->commit();
+            }catch(Throwable $e){if(db()->inTransaction())db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true,'active'=>(bool)$active,'deleted'=>!$active]);
+        }
+
+        if($action==='teacher_admin_reset_student_password'){
+            $studentId=trim((string)($input['studentId']??''));
+            if($studentId==='')jsonResponse(['success'=>false,'error'=>'Не выбран ученик.'],400);
+            $q=db()->prepare('SELECT a.id FROM auth_accounts a JOIN student_profiles s ON s.id=a.student_id
+                WHERE a.student_id=? AND a.account_type="student" AND a.is_active=1 AND s.is_active=1 LIMIT 1');
+            $q->execute([$studentId]);$accountId=$q->fetchColumn();
+            if(!$accountId)jsonResponse(['success'=>false,'error'=>'Активный аккаунт ученика не найден.'],404);
+            $temporaryPassword=bin2hex(random_bytes(16));
+            db()->beginTransaction();
+            try{
+                db()->prepare('UPDATE auth_accounts SET password_hash=?,must_change_password=1,password_changed_at=NULL WHERE id=?')
+                    ->execute([password_hash($temporaryPassword,PASSWORD_DEFAULT),$accountId]);
+                db()->prepare('DELETE FROM auth_sessions WHERE account_id=?')->execute([$accountId]);
+                audit($actor,'teacher.student_password_reset','student',$studentId);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true,'temporaryPassword'=>$temporaryPassword,'mustChangePassword'=>true]);
         }
 
         if($action==='teacher_admin_enroll_student'){
