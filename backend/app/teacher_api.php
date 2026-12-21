@@ -105,7 +105,9 @@ function teacherApi(string $action,array $input): never {
         $actor=(string)$teacher['account_id'];
         if($action==='teacher_admin_get_overview'){
             $q=db()->prepare('SELECT id,code,name,sort_order FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');$q->execute();$adminCourses=$q->fetchAll();
-            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.is_active,GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses
+            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.is_active,
+                GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses,
+                GROUP_CONCAT(DISTINCT c.code ORDER BY c.sort_order SEPARATOR ",") AS course_codes
                 FROM student_profiles s LEFT JOIN student_courses sc ON sc.student_id=s.id AND sc.status="active"
                 LEFT JOIN course_catalog c ON c.id=sc.course_id AND c.is_active=1
                 GROUP BY s.id ORDER BY s.display_name LIMIT 1000');$q->execute();$adminStudents=$q->fetchAll();
