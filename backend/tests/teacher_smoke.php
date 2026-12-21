@@ -35,8 +35,8 @@ $dashboard=teacherRequest(['action'=>'teacher_get_dashboard'],$cookies,$cookies[
 teacherAssert($dashboard['status']===200&&count($dashboard['data']['courses']??[])===1,'Teacher course scope is incorrect.');
 $students=teacherRequest(['action'=>'teacher_get_students','course'=>'english'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($students['status']===200&&count($students['data']['students']??[])>=1,'Teacher student list failed.');
-$forbidden=teacherRequest(['action'=>'teacher_get_students','course'=>'biology'],$cookies,$cookies['subtext_csrf']);
-teacherAssert($forbidden['status']===403,'Teacher must not access an unassigned course.');
+$allCourses=teacherRequest(['action'=>'teacher_get_students','course'=>'biology'],$cookies,$cookies['subtext_csrf']);
+teacherAssert($allCourses['status']===200,'Teacher should have access to all active courses.');
 $homeworkList=teacherRequest(['action'=>'teacher_get_homework','course'=>'english'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($homeworkList['status']===200&&count($homeworkList['data']['homework']??[])>=1,'Teacher homework queue failed.');
 $homeworkId=(string)($homeworkList['data']['homework'][0]['id']??'');
@@ -80,8 +80,21 @@ teacherAssert($after['status']===401,'Teacher session was not revoked.');
 $teacherAgain=teacherRequest(['action'=>'teacher_login','login'=>$login,'password'=>$password]);
 teacherAssert($teacherAgain['status']===200,'Teacher relogin failed.');
 $teacherCookies=$teacherAgain['cookies'];
-$teacherAdminDenied=teacherRequest(['action'=>'teacher_admin_get_overview'],$teacherCookies,$teacherCookies['subtext_csrf']);
-teacherAssert($teacherAdminDenied['status']===403,'A regular teacher must not access admin tools.');
+$teacherStudentOverview=teacherRequest(['action'=>'teacher_admin_get_overview'],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherStudentOverview['status']===200&&count($teacherStudentOverview['data']['courses']??[])>=1,'Regular teacher must manage the shared student directory.');
+$teacherCreateStudent=teacherRequest(['action'=>'teacher_admin_create_student','legacyId'=>'teacher-created-student','displayName'=>'Teacher Created Student','courseCodes'=>['english']],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherCreateStudent['status']===200,'Teacher should be able to create student accounts.');
+$managedStudentId=(string)$teacherCreateStudent['data']['student']['id'];
+$teacherUpdateStudent=teacherRequest(['action'=>'teacher_admin_update_student','studentId'=>$managedStudentId,'legacyId'=>'teacher-edited-student','displayName'=>'Teacher Edited Student','courseCodes'=>['biology']],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherUpdateStudent['status']===200,'Teacher should be able to edit student profile and course enrolments.');
+$teacherResetStudent=teacherRequest(['action'=>'teacher_admin_reset_student_password','studentId'=>$managedStudentId],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherResetStudent['status']===200&&strlen((string)($teacherResetStudent['data']['temporaryPassword']??''))>=32,'Teacher should be able to reset a student password.');
+$teacherArchiveStudent=teacherRequest(['action'=>'teacher_admin_delete_student','studentId'=>$managedStudentId],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherArchiveStudent['status']===200&&!$teacherArchiveStudent['data']['active'],'Teacher should be able to archive a student account.');
+$teacherRestoreStudent=teacherRequest(['action'=>'teacher_admin_restore_student','studentId'=>$managedStudentId],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherRestoreStudent['status']===200&&$teacherRestoreStudent['data']['active'],'Teacher should be able to restore a student account.');
+$teacherCannotCreateCourse=teacherRequest(['action'=>'teacher_admin_create_course','code'=>'teacher-forbidden-course','name'=>'Forbidden Course'],$teacherCookies,$teacherCookies['subtext_csrf']);
+teacherAssert($teacherCannotCreateCourse['status']===403,'Regular teacher must not manage platform courses.');
 teacherRequest(['action'=>'teacher_logout'],$teacherCookies,$teacherCookies['subtext_csrf']);
 
 // Create a synthetic owner to verify the complete administration workflow.
