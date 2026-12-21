@@ -2,6 +2,7 @@
 const teacherAdminBaseLoadTab = window.loadTab;
 
 window.loadTab = async function () {
+  if (activeTab === "student-management") { await teacherRenderStudentManagement(); return; }
   if (activeTab === "admin") { await teacherRenderAdmin(); return; }
   if (activeTab === "orders") {
     document.getElementById("section-title").textContent = "Заказы учеников";
@@ -178,6 +179,91 @@ window.showAdminCredential = function (title, login, password) {
   });
   box.append(heading, loginLine, pass, hint, copy);
   target.replaceChildren(box);
+};
+
+
+window.teacherRenderStudentManagement = async function () {
+  const root = document.getElementById("content");
+  document.getElementById("section-title").textContent = "Управление учениками";
+  root.innerHTML = '<div class="empty">Загружаем список учеников…</div>';
+  try {
+    const data = await api("teacher_admin_get_overview");
+    const courseChecks = (selected = [], name = "studentCourse") => data.courses.map(c =>
+      '<label><input type="checkbox" name="' + name + '" value="' + esc(c.code) + '"' +
+      (selected.includes(c.code) ? ' checked' : '') + '> ' + esc(c.name) + '</label>'
+    ).join("");
+    const rows = data.students.map(s => {
+      const chosen = String(s.courses || "").split(", ").filter(Boolean);
+      return '<article class="admin-list-item">' +
+        '<div class="welcome"><div><strong>' + esc(s.display_name) + '</strong> <span class="status">ID: ' + esc(s.legacy_id) + '</span>' +
+        '<div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + (Number(s.is_active) ? "" : " · архивирован") + '</div></div>' +
+        '<div class="toolbar"><button type="button" data-edit-student="' + esc(s.id) + '">Изменить</button>' +
+        '<button type="button" data-reset-student="' + esc(s.id) + '">Сбросить пароль</button>' +
+        (Number(s.is_active) ? '<button type="button" class="danger" data-archive-student="' + esc(s.id) + '">Удалить из активных</button>' :
+        '<button type="button" data-restore-student="' + esc(s.id) + '">Восстановить</button>') + '</div></div>' +
+        '<details><summary>Изменить предметы</summary><form class="student-course-form admin-form" data-student-courses="' + esc(s.id) + '">' +
+        '<div class="course-checks">' + courseChecks(chosen, "courseCode") + '</div><button type="submit">Сохранить предметы</button></form></details></article>';
+    }).join("");
+    root.innerHTML = '<div id="student-management-result"></div>' +
+      '<section class="admin-section"><h3>Создать личный кабинет ученика</h3>' +
+      '<p class="admin-hint">Система создаст логин и временный пароль. При первом входе ученик задаст постоянный пароль.</p>' +
+      '<form id="teacher-create-student-form" class="admin-form">' +
+      '<label>ID ученика (логин)</label><input name="legacyId" required maxlength="100" placeholder="Например, 1042">' +
+      '<label>Имя ученика</label><input name="displayName" required maxlength="190" placeholder="Имя Фамилия">' +
+      '<label>Предметы</label><div class="course-checks">' + courseChecks() + '</div>' +
+      '<button type="submit" ' + (data.courses.length ? "" : "disabled") + '>Создать кабинет</button></form></section>' +
+      '<section class="admin-section"><h3>Все ученики (' + data.students.length + ')</h3>' +
+      '<div class="admin-list">' + (rows || '<p class="admin-hint">Пока нет учеников. Создай первый кабинет выше.</p>') + '</div></section>';
+    document.getElementById("teacher-create-student-form").addEventListener("submit", async e => {
+      e.preventDefault(); const f = new FormData(e.currentTarget);
+      const courseCodes = [...e.currentTarget.querySelectorAll('input[name="studentCourse"]:checked')].map(x => x.value);
+      try {
+        const result = await api("teacher_admin_create_student", {legacyId:f.get("legacyId"),displayName:f.get("displayName"),courseCodes});
+        await teacherRenderStudentManagement();
+        showAdminCredential("Кабинет ученика создан", result.student.legacyId, result.temporaryPassword);
+      } catch (error) { alert(error.message); }
+    });
+    root.querySelectorAll("[data-edit-student]").forEach(button => button.addEventListener("click", async () => {
+      const student = data.students.find(s => s.id === button.dataset.editStudent); if (!student) return;
+      const legacyId = prompt("Логин / ID ученика:", student.legacy_id); if (legacyId === null) return;
+      const displayName = prompt("Имя ученика:", student.display_name); if (displayName === null) return;
+      try {
+        const courseCodes = [...root.querySelectorAll('form[data-student-courses="' + student.id + '"] input:checked')].map(x => x.value);
+        await api("teacher_admin_update_student", {studentId:student.id,legacyId,displayName,courseCodes});
+        await teacherRenderStudentManagement();
+      } catch (error) { alert(error.message); }
+    }));
+    root.querySelectorAll(".student-course-form").forEach(form => form.addEventListener("submit", async e => {
+      e.preventDefault(); const studentId = form.dataset.studentCourses;
+      const courseCodes = [...form.querySelectorAll('input:checked')].map(x => x.value);
+      const student = data.students.find(s => s.id === studentId);
+      try {
+        await api("teacher_admin_update_student", {studentId,legacyId:student.legacy_id,displayName:student.display_name,courseCodes});
+        await teacherRenderStudentManagement();
+      } catch (error) { alert(error.message); }
+    }));
+    root.querySelectorAll("[data-archive-student]").forEach(button => button.addEventListener("click", async () => {
+      const student = data.students.find(s => s.id === button.dataset.archiveStudent); if (!student) return;
+      if (!confirm("Убрать кабинет ученика «" + student.display_name + "» из активных? Ученик больше не сможет войти. История занятий и записи сохранятся, кабинет можно восстановить.")) return;
+      try { await api("teacher_admin_delete_student", {studentId:student.id}); await teacherRenderStudentManagement(); }
+      catch (error) { alert(error.message); }
+    }));
+    root.querySelectorAll("[data-restore-student]").forEach(button => button.addEventListener("click", async () => {
+      if (!confirm("Восстановить доступ ученика?")) return;
+      try { await api("teacher_admin_restore_student", {studentId:button.dataset.restoreStudent}); await teacherRenderStudentManagement(); }
+      catch (error) { alert(error.message); }
+    }));
+    root.querySelectorAll("[data-reset-student]").forEach(button => button.addEventListener("click", async () => {
+      const student = data.students.find(s => s.id === button.dataset.resetStudent); if (!student) return;
+      if (!confirm("Создать новый временный пароль для «" + student.display_name + "»? Старые сессии будут завершены.")) return;
+      try {
+        const result = await api("teacher_admin_reset_student_password", {studentId:student.id});
+        showAdminCredential("Пароль ученика сброшен", student.legacy_id, result.temporaryPassword);
+      } catch (error) { alert(error.message); }
+    }));
+  } catch (error) {
+    root.innerHTML = '<p class="error">' + esc(error.message) + '</p>';
+  }
 };
 
 window.teacherRenderAdmin = async function () {
