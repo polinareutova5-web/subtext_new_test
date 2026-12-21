@@ -207,7 +207,7 @@ function runAction(string $action, array $input, array $student, array $enrollme
             jsonResponse(['success'=>false,'error'=>'Не удалось создать папку для аватаров.'],500);
         }
         $guard=$directory.'/.htaccess';
-        if(!is_file($guard)) @file_put_contents($guard,"Options -Indexes\\n<FilesMatch \\\"\\.(php|phtml|phar)$\\\">\\nRequire all denied\\n</FilesMatch>\\n");
+        if(!is_file($guard)) @file_put_contents($guard,"Options -Indexes\n<FilesMatch \"\\.(php|phtml|phar)$\">\nRequire all denied\n</FilesMatch>\n");
         $extension=$extensions[$mime];
         $filename=bin2hex(random_bytes(16)).'.'.$extension;
         $target=$directory.'/'.$filename;
