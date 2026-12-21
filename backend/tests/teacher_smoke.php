@@ -43,7 +43,7 @@ $homeworkId=(string)($homeworkList['data']['homework'][0]['id']??'');
 $review=teacherRequest(['action'=>'teacher_review_homework','course'=>'english','homeworkId'=>$homeworkId,'status'=>'Проверено','feedback'=>'Synthetic teacher feedback'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($review['status']===200,'Teacher homework review failed.');
 $support=teacherRequest(['action'=>'teacher_get_support'],$cookies,$cookies['subtext_csrf']);
-teacherAssert($support['status']===200&&in_array($messageId,array_column($support['data']['messages']??[],'id'),true),'Teacher support queue must include the student's request.');
+teacherAssert($support['status']===200&&in_array($messageId,array_column($support['data']['messages']??[],'id'),true),"Teacher support queue must include the student request.");
 $reply=teacherRequest(['action'=>'teacher_reply_support','messageId'=>$messageId,'answer'=>'Synthetic reply'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($reply['status']===200&&($reply['data']['success']??false),'Teacher support reply failed.');
 $check=db()->prepare('SELECT answer FROM support_messages WHERE id=?');$check->execute([$messageId]);
