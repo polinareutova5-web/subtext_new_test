@@ -97,6 +97,21 @@ $teacherCannotCreateCourse=teacherRequest(['action'=>'teacher_admin_create_cours
 teacherAssert($teacherCannotCreateCourse['status']===403,'Regular teacher must not manage platform courses.');
 teacherRequest(['action'=>'teacher_logout'],$teacherCookies,$teacherCookies['subtext_csrf']);
 
+// A teacher without an explicit course or support-recipient grant still sees shared student requests.
+$secondTeacherId=uuid();$secondAccountId=uuid();$secondLogin='teacher-global-support';$secondPassword='Temporary-Global-Support-Password';
+db()->prepare('INSERT INTO teacher_profiles(id,display_name,legacy_login,role) VALUES(?,?,?,"teacher")')
+ ->execute([$secondTeacherId,'Synthetic Global Teacher',$secondLogin]);
+db()->prepare('INSERT INTO auth_accounts(id,login_normalized,password_hash,account_type,teacher_id,must_change_password,is_active) VALUES(?,?,?,"teacher",?,0,1)')
+ ->execute([$secondAccountId,$secondLogin,password_hash($secondPassword,PASSWORD_DEFAULT),$secondTeacherId]);
+$secondLoginResponse=teacherRequest(['action'=>'teacher_login','login'=>$secondLogin,'password'=>$secondPassword]);
+teacherAssert($secondLoginResponse['status']===200,'Second teacher login failed.');
+$secondCookies=$secondLoginResponse['cookies'];$secondCsrf=$secondCookies['subtext_csrf'];
+$sharedSupport=teacherRequest(['action'=>'teacher_get_support'],$secondCookies,$secondCsrf);
+teacherAssert($sharedSupport['status']===200&&in_array($messageId,array_column($sharedSupport['data']['messages'],'id'),true),'All teachers must see student support requests.');
+$sharedReply=teacherRequest(['action'=>'teacher_reply_support','messageId'=>$messageId,'answer'=>'Reply from second teacher'],$secondCookies,$secondCsrf);
+teacherAssert($sharedReply['status']===200,'Any teacher should be able to answer a student support request.');
+teacherRequest(['action'=>'teacher_logout'],$secondCookies,$secondCsrf);
+
 // Create a synthetic owner to verify the complete administration workflow.
 $ownerTeacherId=uuid();$ownerAccountId=uuid();$ownerLogin='owner-smoke';$ownerPassword='Temporary-Owner-Password';
 db()->prepare('INSERT INTO teacher_profiles(id,display_name,legacy_login,role) VALUES(?,?,?,"owner")')
