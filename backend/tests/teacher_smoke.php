@@ -32,7 +32,7 @@ $cookies=$loginResponse['cookies'];teacherAssert(isset($cookies['subtext_session
 $noCsrf=teacherRequest(['action'=>'teacher_reply_support','messageId'=>$messageId,'answer'=>'No CSRF'],$cookies);
 teacherAssert($noCsrf['status']===419,'Teacher write request must require CSRF.');
 $dashboard=teacherRequest(['action'=>'teacher_get_dashboard'],$cookies,$cookies['subtext_csrf']);
-teacherAssert($dashboard['status']===200&&count($dashboard['data']['courses']??[])===1,'Teacher course scope is incorrect.');
+teacherAssert($dashboard['status']===200&&count($dashboard['data']['courses']??[])>1&&in_array('english',array_column($dashboard['data']['courses'],'code'),true),'Teacher should receive all active courses.');
 $students=teacherRequest(['action'=>'teacher_get_students','course'=>'english'],$cookies,$cookies['subtext_csrf']);
 teacherAssert($students['status']===200&&count($students['data']['students']??[])>=1,'Teacher student list failed.');
 $allCourses=teacherRequest(['action'=>'teacher_get_students','course'=>'biology'],$cookies,$cookies['subtext_csrf']);
