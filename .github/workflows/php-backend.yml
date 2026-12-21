@@ -143,7 +143,6 @@ jobs:
           cp -R backend /tmp/subtext-reg-ru/
           cp database/mysql/001_schema.sql /tmp/subtext-reg-ru/database/mysql/
           cp docs/REG_RU_DATABASE_SETUP_FOR_OWNER.md docs/REG_RU_PHP_MYSQL_MIGRATION_PLAN.md /tmp/subtext-reg-ru/docs/
-          cp backend/bin/install_database.php /tmp/subtext-reg-ru/backend/bin/
           cd /tmp
           zip -qr subtext-reg-ru-staging.zip subtext-reg-ru
       - name: Upload REG.RU staging package
