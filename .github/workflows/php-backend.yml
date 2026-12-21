@@ -90,8 +90,9 @@ jobs:
               z.writestr('random.txt', 'not an Office document')
           PY
           php backend/tests/file_validation_smoke.php /tmp/valid.docx /tmp/valid.pptx /tmp/invalid.zip
-      - name: Apply MySQL schema to disposable CI database
+      - name: Install MySQL schema with the REG.RU setup command
         env:
+          APP_KEY: ci-test-secret-key-with-more-than-32-characters
           DB_HOST: 127.0.0.1
           DB_PORT: "3306"
           DB_NAME: subtext_ci
@@ -99,7 +100,7 @@ jobs:
           DB_PASSWORD: root
         run: |
           php -r '$m=new mysqli(getenv("DB_HOST"),getenv("DB_USER"),getenv("DB_PASSWORD"),"",3306); $m->query("CREATE DATABASE subtext_ci CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
-          php backend/tests/apply_schema.php database/mysql/001_schema.sql
+          php backend/bin/install_database.php
       - name: Test mysqli adapter against CI MySQL
         env:
           APP_KEY: ci-test-secret-key-with-more-than-32-characters
