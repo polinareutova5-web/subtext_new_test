@@ -48,9 +48,9 @@ Create a new, empty Subtext database. Apply the schema with `php backend/bin/ins
 
 Do not run this against an existing production database. The schema creates the student cabinet's normalized course-based records, authentication/session tables and audit log. It seeds only the general course catalogue; it creates no real student or teacher accounts and imports no personal records.
 
-## Student account provisioning
+## Student accounts
 
-Do not import passwords from the legacy Google Sheets Доступ sheet. Students will receive individual random temporary passwords, represented in the database only by PHP password hashes, and must set their own password on first login. The CLI provisioning utility creates individual random temporary passwords for every active student without an account, stores only password hashes in MySQL, and writes a one-time export to an absolute path outside the public web root with restrictive file permissions. Distribute it securely and delete it immediately after delivery; never commit it.
+Create student accounts from the teacher cabinet's **Управление учениками** tab. Each new account receives a random one-time password; only its password hash is stored in MySQL. The password is shown once to the teacher creating the account, and the student must choose a permanent password at first sign-in. Teachers can reset a student's password, which revokes existing sessions and issues a new one-time password.
 
 ## API contract
 
@@ -67,7 +67,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 ## Current implementation limits
 
 - No database has been provisioned or populated.
-- No legacy workbook importer has been run against MySQL. Student courses are derived from the student's subject list; teacher access is a separate relation.
+- No legacy workbook or Google Sheets data will be imported. The database starts empty apart from the general course catalogue.
 - The isolated `backend/public/student/` pages use the PHP API. Repository-root pages remain separate until the REG.RU staging deployment is verified.
 - Every teacher can access all active courses and all student cabinets. Teachers can manage student profiles, course enrolments, password resets and account archiving. Platform course creation and teacher-account administration remain owner/admin-only; only the owner can create administrators.
 - Homework file storage requires a private writable path. DOCX/PPTX archive structures are validated without requiring the optional PHP ZIP extension. Support email delivery requires PHP mail() to be enabled and SUPPORT_EMAIL_TO / SUPPORT_EMAIL_FROM configured.
@@ -81,7 +81,7 @@ The authenticated student ID is always resolved from the session. A browser-supp
 4. Verify student A cannot read or mutate student B's profile, homework, notifications, support, slots or orders.
 5. Verify concurrent bookings cannot double-book an individual slot or exceed group capacity.
 6. Verify coin deduction and order creation are atomic.
-7. Verify all student-cabinet sections against representative imported staging records.
+7. Verify all student-cabinet sections against synthetic test accounts and newly created empty profiles.
 8. Compare screenshots and interactions with the current production cabinet; no intentional visual redesign.
 9. Test on the actual REG.RU hosting plan before production deployment.
 
@@ -100,16 +100,11 @@ After the schema is applied and the PHP configuration can connect to the databas
 
 Use an absolute path in a private writable directory outside `backend/public/`. The command creates a one-time credential file with restrictive permissions. Sign in at `/student/teacher-login.html` and choose a permanent password.
 
-The **Управление** tab is visible only to owner/admin accounts. It allows an administrator to:
-- create additional course codes and display names;
-- create a student, assign one or more subjects and issue a one-time password;
-- assign another subject to an existing student;
-- create teacher accounts and assign their subjects;
-- create administrator accounts (owner only).
+The **Управление учениками** tab is available to every teacher. It allows teachers to create and edit student profiles, change student IDs/logins, update course enrolments, edit the coin balance and remaining lesson count, reset passwords, and archive or restore accounts. All teachers can see every active course and student cabinet.
 
-Temporary passwords are returned once to the authenticated admin page and are not stored in plaintext or written to the audit log. Each new account must change its password at first sign-in. A regular teacher cannot call these endpoints even by crafting API requests.
+The separate **Управление** tab is visible only to owner/admin accounts. It allows them to create course codes and teacher accounts. Only the owner can create administrators. Temporary passwords are shown once in the authenticated teacher page and are never stored in plaintext or written to the audit log. Each new account must change its password at first sign-in.
 
-A regular teacher account can be created from the **Управление** tab after the owner signs in. No existing plaintext passwords from the old access sheet are reused.
+The student delete action is an archive: it disables sign-in and revokes sessions but preserves lesson history, homework, orders and support records. The account can be restored later. This avoids accidental permanent loss of student history.
 
 ## Automated verification
 
@@ -126,7 +121,7 @@ The command revokes all existing sessions, stores only a password hash, requires
   `php backend/bin/provision_teacher_account.php <login> "<Имя преподавателя>" english,french teacher /private/teacher-credentials.csv`
 - Для владельца с доступом ко всем активным курсам:
   `php backend/bin/provision_teacher_account.php <login> "<Имя владельца>" "*" owner /private/owner-credentials.csv`
-- Для администратора можно использовать роль `admin` и `*`. Обычному преподавателю назначаются только реально согласованные коды курсов.
+- Для администратора можно использовать роль `admin` и `*`. Все преподаватели получают доступ ко всем активным предметам и ученикам; роль `teacher` не ограничивает просмотр ученических кабинетов.
 - Откройте `/student/teacher-login.html` в тестовом размещении.
 - Одноразовый CSV содержит пароль и создаётся вне public-каталога с правами 0600. После безопасной передачи удалите файл.
 
@@ -143,7 +138,7 @@ Use an absolute path in a private writable directory outside `backend/public/`. 
 
 The **Управление** tab is visible only to owner/admin accounts. It allows an administrator to create course codes, create students and assign one or more subjects, assign another subject to an existing student, and create teacher accounts. Only the owner can create administrator accounts. Temporary passwords are displayed once in the authenticated admin page; only password hashes are stored in MySQL. Every new account must change its password at first sign-in.
 
-Every teacher can see and work with all active courses and student cabinets, as explicitly requested. Teachers can create/edit/archive/restore students and reset their temporary passwords. Only owner/admin accounts can create courses and teacher accounts; only the owner can create administrators. Do not reuse plaintext passwords from the old access sheet.
+Every teacher can see and work with all active courses and student cabinets. Teachers can create/edit/archive/restore students, change their coin balance and lesson count, manage enrolments and reset temporary passwords. Only owner/admin accounts can create courses and teacher accounts; only the owner can create administrators. No old student, teacher or course-operation records are imported.
 
 ## Winter Wish Contest
 
