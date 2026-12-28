@@ -165,7 +165,7 @@ function teacherApi(string $action,array $input): never {
             if(($info[0]??0)>4000||($info[1]??0)>4000)jsonResponse(['success'=>false,'error'=>'Слишком большое разрешение изображения.'],413);
             $directory=dirname(__DIR__).'/public/uploads/avatars';
             if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory))jsonResponse(['success'=>false,'error'=>'Не удалось создать папку для аватаров.'],500);
-            if(!is_file($directory.'/.htaccess'))@file_put_contents($directory.'/.htaccess',"Options -Indexes\\n<FilesMatch \\"\\.(php|phtml|phar)$\\">\\nRequire all denied\\n</FilesMatch>\\n");
+            if(!is_file($directory.'/.htaccess'))@file_put_contents($directory.'/.htaccess',"Options -Indexes\n<FilesMatch \\"\\.(php|phtml|phar)$\\">\nRequire all denied\n</FilesMatch>\n");
             $filename=bin2hex(random_bytes(16)).'.'.$extensions[$mime];$target=$directory.'/'.$filename;
             if(file_put_contents($target,$bytes,LOCK_EX)===false)jsonResponse(['success'=>false,'error'=>'Не удалось сохранить изображение.'],500);
             $avatarUrl='/uploads/avatars/'.$filename;
