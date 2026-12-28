@@ -535,7 +535,7 @@ async function teacherOpenStudentCard(studentId) {
       wrapper.innerHTML = '<form class="student-inline-form"><input class="student-inline-input" type="' + type + '" value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="submit" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button></form>';
       const form = wrapper.querySelector("form"), input = form.querySelector("input");
       input.focus(); input.select?.();
-      form.querySelector(".student-inline-cancel").addEventListener("click", () => { wrapper.innerHTML = original; });
+      form.querySelector(".student-inline-cancel").addEventListener("click", () => teacherOpenStudentCard(studentId));
       form.addEventListener("submit", async event => {
         event.preventDefault();
         const submit = form.querySelector('[type="submit"]'); submit.disabled = true; submit.textContent = "Сохраняем…";
@@ -601,15 +601,6 @@ async function teacherOpenStudentCard(studentId) {
         await api("teacher_admin_update_homework_lesson", {homeworkId,lessonId});
         await teacherOpenStudentCard(studentId);
       } catch (e) { alert(e.message); }
-    }));
-    root.querySelectorAll("[data-edit-progress]").forEach(button => button.addEventListener("click", async () => {
-      const c = d.courses.find(x => x.code === button.dataset.editProgress); if (!c) return;
-      const progress = prompt("Прогресс по предмету (0–100):", c.progress ?? 0); if (progress === null) return;
-      const level = prompt("Уровень:", c.level || ""); if (level === null) return;
-      const schoolRank = prompt("Место по школе (необязательно):", c.school_rank || ""); if (schoolRank === null) return;
-      const schoolTopText = prompt("Текст рейтинга (необязательно):", c.school_top_text || ""); if (schoolTopText === null) return;
-      try { await api("teacher_update_progress", {course:c.code,studentProfileId:s.id,progress:Number(progress),level,schoolRank,schoolTopText}); await teacherOpenStudentCard(studentId); }
-      catch (e) { alert(e.message); }
     }));
     document.getElementById("student-avatar-file").addEventListener("change", async event => {
       const file = event.target.files && event.target.files[0]; if (!file) return;
