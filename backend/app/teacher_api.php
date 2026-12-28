@@ -106,7 +106,7 @@ function teacherApi(string $action,array $input): never {
         if($action==='teacher_admin_get_student_detail'){
             $studentId=trim((string)($input['studentId']??''));
             if($studentId==='')jsonResponse(['success'=>false,'error'=>'Не выбран ученик.'],400);
-            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.avatar_url,s.is_active,s.coins,s.lessons_remaining,
+            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.avatar_url,s.is_active,s.coins,s.lessons_remaining,s.legacy_lesson_link,
                 a.login_normalized,a.is_active AS account_active
                 FROM student_profiles s LEFT JOIN auth_accounts a ON a.student_id=s.id AND a.account_type="student"
                 WHERE s.id=? LIMIT 1');$q->execute([$studentId]);$student=$q->fetch();
@@ -263,7 +263,7 @@ function teacherApi(string $action,array $input): never {
             }else{$selected=[];}
             db()->beginTransaction();
             try{
-                db()->prepare('UPDATE student_profiles SET legacy_id=?,display_name=?,coins=?,lessons_remaining=? WHERE id=?')->execute([$legacyId,$displayName,$coins,$lessonsRemaining,$studentId]);
+                db()->prepare('UPDATE student_profiles SET legacy_id=?,display_name=?,coins=?,lessons_remaining=?,legacy_lesson_link=? WHERE id=?')->execute([$legacyId,$displayName,$coins,$lessonsRemaining,trim((string)($input['lessonLink']??'')) ?: null,$studentId]);
                 db()->prepare('UPDATE auth_accounts SET login_normalized=? WHERE student_id=?')->execute([$login,$studentId]);
                 db()->prepare('UPDATE student_courses SET status="inactive" WHERE student_id=?')->execute([$studentId]);
                 $enrol=db()->prepare('INSERT INTO student_courses(id,student_id,course_id,status) VALUES(?,?,?,"active")
@@ -441,7 +441,7 @@ function teacherApi(string $action,array $input): never {
 
     if($action==='teacher_get_homework'){
         if(!$courseIds)jsonResponse(['success'=>true,'homework'=>[]]);
-        $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.file_url,h.storage_path IS NOT NULL AS has_private_file,h.status,h.submitted_at,h.teacher_feedback,
+        $q=db()->prepare('SELECT h.id,h.student_id AS student_profile_id,h.course_id,h.accepted_lesson_id,h.coins_awarded,h.lesson_number,h.comment,h.file_name,h.file_url,h.storage_path IS NOT NULL AS has_private_file,h.status,h.submitted_at,h.teacher_feedback,
             s.legacy_id AS student_id,s.display_name,c.code AS course
             FROM homework_submissions h JOIN student_profiles s ON s.id=h.student_id JOIN course_catalog c ON c.id=h.course_id
             WHERE '.$filter.' ORDER BY h.submitted_at DESC LIMIT 300');$q->execute($courseIds);
@@ -456,14 +456,76 @@ function teacherApi(string $action,array $input): never {
     }
 
     if($action==='teacher_review_homework'){
-        $id=(string)($input['homeworkId'] ?? '');$status=(string)($input['status'] ?? '');$feedback=trim((string)($input['feedback'] ?? ''));
-        if(!in_array($status,['На проверке','Проверено','Нужна доработка'],true))jsonResponse(['success'=>false,'error'=>'Недопустимый статус работы.'],400);
-        $q=db()->prepare('SELECT h.id,h.course_id FROM homework_submissions h WHERE h.id=? LIMIT 1');$q->execute([$id]);$row=$q->fetch();
-        if(!$row||!in_array($row['course_id'],$courseIds,true))jsonResponse(['success'=>false,'error'=>'Работа не найдена или нет доступа.'],404);
-        db()->prepare('UPDATE homework_submissions SET status=?,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
-            ->execute([$status,$feedback!==''?$feedback:null,$id]);
-        audit((string)$teacher['account_id'],'teacher.homework_reviewed','homework',$id,['status'=>$status]);
-        jsonResponse(['success'=>true]);
+        $id=trim((string)($input['homeworkId']??''));$status=(string)($input['status']??'');$feedback=trim((string)($input['feedback']??''));
+        if($id==='')jsonResponse(['success'=>false,'error'=>'Не выбрана работа.'],400);
+        $pdo=db();$pdo->beginTransaction();
+        try{
+            $q=$pdo->prepare('SELECT id,student_id,course_id,status FROM homework_submissions WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
+            if(!$row||!in_array($row['course_id'],$courseIds,true))throw new DomainException('Работа не найдена или нет доступа.');
+            if($status==='Проверено'){
+                $lessonId=trim((string)($input['lessonId']??''));
+                if($lessonId==='')throw new DomainException('Выберите урок, к которому прикрепить принятое задание.');
+                $q=$pdo->prepare('SELECT id FROM lessons WHERE id=? AND course_id=? LIMIT 1');$q->execute([$lessonId,$row['course_id']]);
+                if(!$q->fetch())throw new DomainException('Выбранный урок не относится к предмету этой работы.');
+                $alreadyAccepted=$row['status']==='Проверено';
+                $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=?,coins_awarded=?,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
+                    ->execute([$status,$lessonId,10,$feedback!==''?$feedback:null,$id]);
+                if(!$alreadyAccepted)$pdo->prepare('UPDATE student_profiles SET coins=coins+10 WHERE id=?')->execute([$row['student_id']]);
+            }elseif($status==='Не принято'){
+                if($row['status']==='Проверено')throw new DomainException('Уже принятое задание нельзя отклонить без отдельной корректировки.');
+                $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=NULL,coins_awarded=0,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
+                    ->execute([$status,$feedback!==''?$feedback:null,$id]);
+            }elseif($status==='Удалено'){
+                if($row['status']==='Проверено')throw new DomainException('Принятое задание нельзя удалить из истории.');
+                $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=NULL,coins_awarded=0,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
+                    ->execute([$status,$feedback!==''?$feedback:null,$id]);
+            }else{
+                throw new DomainException('Недопустимое действие с домашним заданием.');
+            }
+            audit((string)$teacher['account_id'],'teacher.homework_reviewed','homework',$id,['status'=>$status,'coins_awarded'=>$status==='Проверено'?10:0]);
+            $pdo->commit();
+        }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],400);}
+        catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+        jsonResponse(['success'=>true,'coinsAwarded'=>$status==='Проверено'?10:0]);
+    }
+
+    if($action==='teacher_save_individual_slots'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$date=(string)($input['date']??'');$times=$input['times']??[];
+        if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!is_array($times)||!$times||count($times)>40)jsonResponse(['success'=>false,'error'=>'Укажите дату и от 1 до 40 времён.'],400);
+        $pdo=db();$created=[];$skipped=[];
+        foreach(array_unique(array_map('strval',$times)) as $time){
+            if(!preg_match('/^\\d{2}:\\d{2}$/',$time))jsonResponse(['success'=>false,'error'=>'Проверьте формат времени ЧЧ:ММ.'],400);
+            $dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',"$date $time",new DateTimeZone(appConfig()['timezone']));
+            if(!$dt)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
+            $utc=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+            $q=$pdo->prepare('SELECT id FROM individual_slots WHERE course_id=? AND starts_at=? LIMIT 1');$q->execute([$courseId,$utc]);
+            if($q->fetch()){$skipped[]=$time;continue;}
+            $id=uuid();$pdo->prepare('INSERT INTO individual_slots(id,course_id,starts_at,legacy_date_text,legacy_time_text,status) VALUES(?,?,?,?,?,"available")')->execute([$id,$courseId,$utc,$date,$time]);$created[]=$time;
+        }
+        audit((string)$teacher['account_id'],'teacher.individual_slots_created','course',$courseId,['date'=>$date,'times'=>$created]);
+        jsonResponse(['success'=>true,'created'=>$created,'skipped'=>$skipped]);
+    }
+
+    if($action==='teacher_copy_individual_day'){
+        if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
+        $courseId=$courses[0]['id'];$sourceDate=(string)($input['sourceDate']??'');$targetDates=$input['targetDates']??[];
+        if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$sourceDate)||!is_array($targetDates)||!$targetDates||count($targetDates)>31)jsonResponse(['success'=>false,'error'=>'Укажите исходную дату и даты для копирования.'],400);
+        $q=db()->prepare('SELECT legacy_time_text FROM individual_slots WHERE course_id=? AND legacy_date_text=? ORDER BY starts_at');$q->execute([$courseId,$sourceDate]);$times=array_values(array_unique(array_filter(array_column($q->fetchAll(),'legacy_time_text'))));
+        if(!$times)jsonResponse(['success'=>false,'error'=>'На выбранную дату нет слотов для копирования.'],404);
+        $created=0;$skipped=0;$tz=new DateTimeZone(appConfig()['timezone']);$pdo=db();
+        foreach(array_unique(array_map('strval',$targetDates)) as $date){
+            if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date))jsonResponse(['success'=>false,'error'=>'Проверьте даты копирования.'],400);
+            foreach($times as $time){
+                $dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',"$date $time",$tz);if(!$dt)continue;
+                $utc=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+                $q=$pdo->prepare('SELECT id FROM individual_slots WHERE course_id=? AND starts_at=? LIMIT 1');$q->execute([$courseId,$utc]);
+                if($q->fetch()){$skipped++;continue;}
+                $pdo->prepare('INSERT INTO individual_slots(id,course_id,starts_at,legacy_date_text,legacy_time_text,status) VALUES(?,?,?,?,?,"available")')->execute([uuid(),$courseId,$utc,$date,$time]);$created++;
+            }
+        }
+        audit((string)$teacher['account_id'],'teacher.individual_day_copied','course',$courseId,['source_date'=>$sourceDate,'created'=>$created,'skipped'=>$skipped]);
+        jsonResponse(['success'=>true,'created'=>$created,'skipped'=>$skipped,'times'=>$times]);
     }
 
     if($action==='teacher_get_support'){
