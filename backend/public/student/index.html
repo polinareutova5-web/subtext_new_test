@@ -534,7 +534,19 @@ function addSeptemberLeaves() {
 
 addSeptemberLeaves();
 
-function togglePasswordVisibility(inputId, button) {\n  const input = document.getElementById(inputId);\n  if (!input) return;\n  const visible = input.type === "password";\n  input.type = visible ? "text" : "password";\n  if (button) {\n    button.textContent = visible ? "Скрыть" : "Показать";\n    button.setAttribute("aria-label", visible ? "Скрыть пароль" : "Показать пароль");\n    button.setAttribute("aria-pressed", visible ? "true" : "false");\n  }\n}\n\nfunction toggleLamp() {
+function togglePasswordVisibility(inputId, button) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const visible = input.type === "password";
+  input.type = visible ? "text" : "password";
+  if (button) {
+    button.textContent = visible ? "Скрыть" : "Показать";
+    button.setAttribute("aria-label", visible ? "Скрыть пароль" : "Показать пароль");
+    button.setAttribute("aria-pressed", visible ? "true" : "false");
+  }
+}
+
+function toggleLamp() {
   isOn = !isOn;
   body.setAttribute("data-on", isOn);
   root.style.setProperty("--lamp-on", isOn ? 1 : 0);
