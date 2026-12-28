@@ -137,10 +137,12 @@ function cabinetPayload(array $student, array $enrollments): array {
             }
         }
 
-        $q=$pdo->prepare('SELECT h.id,h.accepted_lesson_id,h.file_name,h.status FROM homework_submissions h WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status="Проверено" AND h.accepted_lesson_id IS NOT NULL ORDER BY h.reviewed_at DESC');
+        $q=$pdo->prepare('SELECT h.id,h.accepted_lesson_id,h.file_name,h.file_url,h.storage_path,h.status FROM homework_submissions h WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status="Проверено" AND h.accepted_lesson_id IS NOT NULL ORDER BY h.reviewed_at DESC');
         $q->execute(array_merge([$student['student_id']],$courseIds));
         $acceptedHomework=[];
-        foreach($q->fetchAll() as $hw){$acceptedHomework[$hw['accepted_lesson_id']][]=['id'=>$hw['id'],'fileName'=>$hw['file_name'],'url'=>'../api/student-homework-file.php?id='.rawurlencode($hw['id'])];}
+        foreach($q->fetchAll() as $hw){$downloadUrl=!empty($hw['storage_path'])?'../api/student-homework-file.php?id='.rawurlencode($hw['id']):((string)($hw['file_url']??''));
+            $scheme=strtolower((string)parse_url($downloadUrl,PHP_URL_SCHEME));
+            if(in_array($scheme,['https','http'],true))$acceptedHomework[$hw['accepted_lesson_id']][]=['id'=>$hw['id'],'fileName'=>$hw['file_name'],'url'=>$downloadUrl];}
         foreach($lessons as &$lesson){$lesson['completedHomework']=$acceptedHomework[$lesson['id']]??[];}
         unset($lesson);
 
