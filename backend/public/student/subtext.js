@@ -896,7 +896,8 @@ async function loadCabinet() {
 
     setText("username", u.username || "—");
     setText("level", getCourseMappedValue(u.levels, currentCourse, "—") || "—");
-    setText("coins", u.coins || 0);
+    setText("coins", u.coins ?? 0);
+    setText("shop-coins", u.coins ?? 0);
     setText("lessons-remaining", getLessonsRemainingText());
     renderCourseProgressMeta(currentCourse);
     const lessonLinkEl = document.getElementById("lesson-link");
@@ -1204,7 +1205,8 @@ function renderCourseData() {
   const shop = document.getElementById("shop-items");
   if (shop) {
     const list = (cabinetData.shop || []).filter(s => s.course === course);
-    setText("shop-coins", cabinetData.user?.coins || 0);
+    const profileCoins = document.getElementById("coins")?.textContent;
+    setText("shop-coins", profileCoins ?? cabinetData.user?.coins ?? 0);
     shop.innerHTML = list.length
       ? list.map((item, idx) => {
           const realIdx = cabinetData.shop.indexOf(item);
