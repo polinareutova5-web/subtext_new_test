@@ -37,7 +37,7 @@ const bookingRows=(history.bookings||[]).map(b=>{
  const past=new Date(b.starts_at).getTime()<Date.now();
  const status=b.status==="cancelled"?"Отменено":b.status==="missed"?"Пропущено":past?"Состоялось":"Предстоит";
  const tone=b.status==="cancelled"?"#b42318":b.status==="missed"?"#9a6700":"#24547d";
- const actions=(b.status!=="cancelled"&&b.status!=="missed"?"<button class='danger' onclick='updateBookingStatus("+JSON.stringify(b.id)+",\"cancelled\")'>Отменить</button>":"")+
+ const actions=(b.status!=="cancelled"?"<button class='danger' onclick='updateBookingStatus("+JSON.stringify(b.id)+",\"cancelled\")'>Отменить</button>":"")+
   (past&&b.status==="booked"?"<button onclick='updateBookingStatus("+JSON.stringify(b.id)+",\"missed\")'>Пропущено</button>":"")+
   "<button class='danger' onclick='deleteBooking("+JSON.stringify(b.id)+")'>Удалить</button>";
  return "<tr><td>"+esc(b.display_date_text||b.starts_at)+"</td><td>"+esc(b.display_time_text||"")+"</td><td>"+esc(b.display_name)+" · ID "+esc(b.student_login)+"</td><td>"+esc(b.course)+"</td><td style='color:"+tone+";font-weight:700'>"+status+"</td><td>"+actions+"</td></tr>";
