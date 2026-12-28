@@ -393,3 +393,148 @@ window.teacherRenderAdmin = async function () {
     root.innerHTML = '<p class="error">' + esc(error.message) + '</p>';
   }
 };
+
+
+/* Unified student workspace: one searchable list and one complete student card. */
+const teacherLegacyLoadTab = window.loadTab;
+window.loadTab = async function () {
+  if (activeTab === "students") { await teacherRenderUnifiedStudents(); return; }
+  await teacherLegacyLoadTab();
+};
+
+async function teacherRenderUnifiedStudents() {
+  const root = document.getElementById("content");
+  document.getElementById("section-title").textContent = "Ученики";
+  root.innerHTML = '<div class="empty">Загружаем учеников…</div>';
+  try {
+    const data = await api("teacher_admin_get_overview");
+    const scoped = await api("teacher_get_students", {course: course()});
+    const byId = new Map(scoped.students.map(s => [s.id, s]));
+    const students = data.students.filter(s => byId.has(s.id));
+    root.innerHTML = '<div class="student-list-head"><div><p class="admin-hint">Выберите ученика, чтобы открыть его личную карточку и все инструменты управления.</p></div><button type="button" id="student-add-new">+ Добавить ученика</button></div>' +
+      '<div class="student-search"><input id="student-search" type="search" placeholder="Поиск по имени или ID"></div>' +
+      '<div id="unified-student-list" class="unified-student-list">' +
+      (students.length ? students.map(s => {
+        const c = byId.get(s.id) || {};
+        return '<button type="button" class="unified-student-row" data-open-student="' + esc(s.id) + '">' +
+          '<img src="default-avatar.svg" alt="" class="student-list-avatar">' +
+          '<span class="student-row-main"><strong>' + esc(s.display_name) + '</strong><small>ID ' + esc(s.legacy_id) + ' · ' + esc(s.courses || "Предметы не назначены") + '</small></span>' +
+          '<span class="student-row-stat"><small>Прогресс</small><b>' + esc(c.progress ?? "—") + (c.progress !== null && c.progress !== undefined ? "%" : "") + '</b></span>' +
+          '<span class="student-row-stat"><small>Уровень</small><b>' + esc(c.level || "—") + '</b></span>' +
+          '<span class="student-row-stat"><small>Монеты</small><b>' + esc(s.coins ?? 0) + '</b></span>' +
+          '<span class="student-row-arrow">›</span></button>';
+      }).join("") : '<div class="empty">По выбранному предмету учеников пока нет.</div>') + '</div>';
+    document.getElementById("student-add-new").addEventListener("click", async () => {
+      activeTab = "student-management";
+      await teacherRenderStudentManagement();
+      document.getElementById("section-title").textContent = "Добавить ученика";
+    });
+    const search = document.getElementById("student-search");
+    search.addEventListener("input", () => {
+      const q = search.value.trim().toLocaleLowerCase("ru");
+      root.querySelectorAll("[data-open-student]").forEach(row => {
+        row.hidden = !row.textContent.toLocaleLowerCase("ru").includes(q);
+      });
+    });
+    root.querySelectorAll("[data-open-student]").forEach(b => b.addEventListener("click", () => teacherOpenStudentCard(b.dataset.openStudent)));
+  } catch (e) { root.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
+}
+
+async function teacherOpenStudentCard(studentId) {
+  const root = document.getElementById("content");
+  root.innerHTML = '<div class="empty">Открываем карточку ученика…</div>';
+  try {
+    const d = await api("teacher_admin_get_student_detail", {studentId});
+    const s = d.student;
+    const avatar = s.avatar_url || "default-avatar.svg";
+    const courseOptions = d.courses.map(c => '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>').join("");
+    const progressCards = d.courses.map(c => '<article class="student-detail-stat"><small>' + esc(c.name) + '</small><strong>' + esc(c.progress ?? 0) + '%</strong><span>Уровень: ' + esc(c.level || "не указан") + '</span><button type="button" data-edit-progress="' + esc(c.code) + '">Изменить прогресс</button></article>').join("");
+    const lessonRows = d.lessons.map(l => '<article class="student-detail-item"><strong>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</strong><div class="admin-hint">' + esc(l.course) + '</div><div class="toolbar">' +
+      (l.lesson_url ? '<a href="' + esc(l.lesson_url) + '" target="_blank" rel="noopener">Презентация</a>' : '<span class="admin-hint">Презентация не добавлена</span>') +
+      (l.homework_url ? '<a href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '') + '</div></article>').join("");
+    const homeworkRows = d.homework.map(h => '<article class="student-detail-item"><strong>Урок ' + esc(h.lesson_number) + ' · ' + esc(h.course) + '</strong><div class="admin-hint">' + esc(h.submitted_at) + ' · ' + esc(h.status) + '</div><p>' + esc(h.comment || "Без комментария") + '</p>' + (h.teacher_feedback ? '<small>Комментарий преподавателя: ' + esc(h.teacher_feedback) + '</small>' : '') + '</article>').join("");
+    const bookingRows = d.bookings.map(b => '<article class="student-detail-item"><strong>' + esc(b.display_date_text || b.starts_at) + ' · ' + esc(b.display_time_text || "") + '</strong><div class="admin-hint">' + esc(b.course) + ' · ' + esc(b.status === "cancelled" ? "Отменено" : b.status === "missed" ? "Пропущено" : new Date(b.starts_at).getTime() < Date.now() ? "Состоялось" : "Предстоит") + '</div></article>').join("");
+    root.innerHTML = '<div class="student-card-toolbar"><button type="button" id="student-back">← Все ученики</button><button type="button" id="student-edit-profile">Изменить данные</button><button type="button" class="danger" id="student-reset-password">Сбросить пароль</button></div>' +
+      '<section class="student-profile-head"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><div><h2>' + esc(s.display_name) + '</h2><p>ID / логин: <b>' + esc(s.legacy_id) + '</b> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="toolbar"><label class="button-like" for="student-avatar-file">Загрузить / заменить аватар</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="danger" id="student-avatar-reset">Вернуть стандартную аватарку</button></div><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div></section>' +
+      '<section class="student-detail-section"><h3>Личная информация и показатели</h3><div class="student-detail-stats">' +
+      '<article class="student-detail-stat"><small>Монеты</small><strong>' + esc(s.coins) + '</strong><button type="button" id="student-edit-profile-2">Изменить данные и монеты</button></article>' +
+      '<article class="student-detail-stat"><small>Осталось уроков</small><strong>' + esc(s.lessons_remaining ?? "—") + '</strong></article>' + progressCards + '</div></section>' +
+      '<section class="student-detail-section"><h3>Уроки и материалы</h3><p class="admin-hint">Уроки, доступные этому ученику. Здесь же можно добавить новый урок или назначить существующий.</p>' +
+      (lessonRows || '<div class="admin-hint">Пока нет назначенных уроков.</div>') +
+      '<div class="student-lesson-tools"><h4>Добавить новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
+      '<label>Предмет</label><select name="course" required>' + courseOptions + '</select><label>Номер урока</label><input name="number" required placeholder="Например, 1"><label>Название</label><input name="title" placeholder="Тема урока"><label>Ссылка на презентацию</label><input name="lessonUrl" type="url" placeholder="https://…"><label>Ссылка на домашнее задание</label><input name="homeworkUrl" type="url" placeholder="https://…"><button type="submit">Создать и назначить ученику</button></form>' +
+      '<h4>Назначить существующий урок</h4><div class="toolbar"><select id="existing-lesson-course">' + courseOptions + '</select><select id="existing-lesson-choice"><option value="">Сначала выберите предмет</option></select><button type="button" id="assign-existing-lesson">Назначить</button></div></div></section>' +
+      '<section class="student-detail-section"><h3>История домашних заданий</h3>' + (homeworkRows || '<div class="admin-hint">Отправленных работ пока нет.</div>') + '</section>' +
+      '<section class="student-detail-section"><h3>История записей на занятия</h3>' + (bookingRows || '<div class="admin-hint">Записей пока нет.</div>') + '</section>';
+    document.getElementById("student-back").addEventListener("click", () => loadTab());
+    const editProfile = async () => {
+      const legacyId = prompt("ID / логин ученика:", s.legacy_id); if (legacyId === null) return;
+      const displayName = prompt("Имя и фамилия:", s.display_name); if (displayName === null) return;
+      const coins = prompt("Количество монет:", s.coins ?? 0); if (coins === null) return;
+      const lessonsRemaining = prompt("Осталось уроков (пусто — не указано):", s.lessons_remaining ?? ""); if (lessonsRemaining === null) return;
+      try {
+        await api("teacher_admin_update_student", {studentId:s.id,legacyId,displayName,coins:Number(coins),lessonsRemaining,courseCodes:d.courses.map(c=>c.code)});
+        await teacherOpenStudentCard(studentId);
+      } catch (e) { alert(e.message); }
+    };
+    document.getElementById("student-edit-profile").addEventListener("click", editProfile);
+    document.getElementById("student-edit-profile-2").addEventListener("click", editProfile);
+    document.getElementById("student-reset-password").addEventListener("click", async () => {
+      if (!confirm("Сбросить пароль ученика? Все его активные сессии завершатся.")) return;
+      try { const result = await api("teacher_admin_reset_student_password", {studentId:s.id}); showAdminCredential("Временный пароль ученика", s.legacy_id, result.temporaryPassword); }
+      catch (e) { alert(e.message); }
+    });
+    root.querySelectorAll("[data-edit-progress]").forEach(button => button.addEventListener("click", async () => {
+      const c = d.courses.find(x => x.code === button.dataset.editProgress); if (!c) return;
+      const progress = prompt("Прогресс по предмету (0–100):", c.progress ?? 0); if (progress === null) return;
+      const level = prompt("Уровень:", c.level || ""); if (level === null) return;
+      const schoolRank = prompt("Место по школе (необязательно):", c.school_rank || ""); if (schoolRank === null) return;
+      const schoolTopText = prompt("Текст рейтинга (необязательно):", c.school_top_text || ""); if (schoolTopText === null) return;
+      try { await api("teacher_update_progress", {course:c.code,studentProfileId:s.id,progress:Number(progress),level,schoolRank,schoolTopText}); await teacherOpenStudentCard(studentId); }
+      catch (e) { alert(e.message); }
+    }));
+    document.getElementById("student-avatar-file").addEventListener("change", async event => {
+      const file = event.target.files && event.target.files[0]; if (!file) return;
+      const status = document.getElementById("student-avatar-status");
+      if (file.size > 1.5 * 1024 * 1024) { status.textContent = "Файл больше 1,5 МБ."; return; }
+      try {
+        const image = await new Promise((resolve,reject) => { const reader = new FileReader(); reader.onload=()=>resolve(String(reader.result||"")); reader.onerror=()=>reject(new Error("Не удалось прочитать файл.")); reader.readAsDataURL(file); });
+        const result = await api("teacher_admin_update_student_avatar", {studentId:s.id,image});
+        document.getElementById("student-detail-avatar").src = result.avatarUrl + "?v=" + Date.now();
+        status.textContent = "Аватар обновлён.";
+      } catch (e) { status.textContent = e.message; }
+    });
+    document.getElementById("student-avatar-reset").addEventListener("click", async () => {
+      if (!confirm("Вернуть ученику стандартную нейтральную аватарку?")) return;
+      try { await api("teacher_admin_update_student_avatar", {studentId:s.id,reset:true}); document.getElementById("student-detail-avatar").src = "default-avatar.svg"; document.getElementById("student-avatar-status").textContent = "Установлена стандартная аватарка."; }
+      catch (e) { alert(e.message); }
+    });
+    document.getElementById("student-new-lesson").addEventListener("submit", async event => {
+      event.preventDefault(); const f = new FormData(event.currentTarget);
+      try {
+        await api("teacher_save_lesson", {course:f.get("course"),lessonNumber:f.get("number"),title:f.get("title"),lessonUrl:f.get("lessonUrl"),homeworkUrl:f.get("homeworkUrl"),assignedStudentIds:[s.id]});
+        await teacherOpenStudentCard(studentId);
+      } catch (e) { alert(e.message); }
+    });
+    const courseSelect = document.getElementById("existing-lesson-course");
+    const lessonSelect = document.getElementById("existing-lesson-choice");
+    const loadExistingLessons = async () => {
+      lessonSelect.innerHTML = '<option value="">Загружаем уроки…</option>';
+      try {
+        const list = await api("teacher_get_content", {course:courseSelect.value});
+        lessonSelect.innerHTML = '<option value="">Выберите урок</option>' + list.lessons.map(l => '<option value="' + esc(l.id) + '">' + esc(l.lesson_number) + ' · ' + esc(l.title || "Без названия") + '</option>').join("");
+      } catch (e) { lessonSelect.innerHTML = '<option value="">Не удалось загрузить уроки</option>'; }
+    };
+    courseSelect.addEventListener("change", loadExistingLessons);
+    document.getElementById("assign-existing-lesson").addEventListener("click", async () => {
+      if (!lessonSelect.value) { alert("Выберите урок."); return; }
+      try {
+        const result = await api("teacher_admin_assign_lesson", {studentId:s.id,lessonId:lessonSelect.value});
+        alert(result.alreadyGlobal ? "Этот урок уже доступен всем ученикам выбранного предмета." : "Урок назначен ученику.");
+        await teacherOpenStudentCard(studentId);
+      } catch (e) { alert(e.message); }
+    });
+    if (courseSelect.value) await loadExistingLessons();
+  } catch (e) { root.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
+}
+
