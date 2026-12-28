@@ -158,6 +158,16 @@ function setCsrfCookie(string $token, int $expires): void {
     ]);
 }
 
+function refreshActiveSession(string $token): void {
+    $expires=time()+appConfig()['session_ttl_hours']*3600;
+    $tokenHash=hash('sha256',$token);
+    db()->prepare('UPDATE auth_sessions SET last_seen_at=UTC_TIMESTAMP(6),expires_at=FROM_UNIXTIME(?) WHERE token_hash=?')
+        ->execute([$expires,$tokenHash]);
+    setSessionCookie($token,$expires);
+    $csrf=(string)($_COOKIE['subtext_csrf'] ?? '');
+    if($csrf!=='')setCsrfCookie($csrf,$expires);
+}
+
 function clearSessionCookie(): void {
     setcookie('subtext_session', '', [
         'expires' => time() - 3600,
@@ -214,8 +224,7 @@ function currentStudent(bool $allowPasswordChange = false): array {
     if (!$allowPasswordChange && (int)$student['must_change_password'] === 1) {
         jsonResponse(['success' => false, 'error' => 'Сначала установите постоянный пароль.'], 403);
     }
-    db()->prepare('UPDATE auth_sessions SET last_seen_at = UTC_TIMESTAMP(6) WHERE token_hash = ?')
-        ->execute([hash('sha256', $token)]);
+    refreshActiveSession($token);
     return $student;
 }
 
