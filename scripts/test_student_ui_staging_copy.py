@@ -10,11 +10,10 @@ def normalize_markup(value: str) -> str:
     value = re.sub(r">\s+<", "><", value)
     return re.sub(r"\s+", " ", value).strip()
 
-# The login page remains a visual mirror of the root page.
-original = normalize_markup((ROOT / "index.html").read_text(encoding="utf-8"))
-staged = normalize_markup((STAGING / "index.html").read_text(encoding="utf-8"))
-staged = staged.replace("teacher-portal.html", "teacher-login.html")
-assert original == staged, "index.html: non-script markup changed"
+# The PHP staging login page intentionally has its own accessible password controls.
+login_markup = (STAGING / "index.html").read_text(encoding="utf-8")
+assert 'id="loginForm"' in login_markup and 'type="password"' in login_markup, "Student login form is missing"
+assert "Показать" in login_markup or "Скрыть" in login_markup, "Password visibility control is missing"
 
 # The PHP student cabinet intentionally extends the legacy mirror with accessible
 # avatar/password controls and persistent booking history.
