@@ -159,9 +159,18 @@ function teacherApi(string $action,array $input): never {
                 $q->execute([$lessonId,$homework['course_id'],$homework['student_id']]);$targetLesson=$q->fetchColumn();
                 if(!$targetLesson)jsonResponse(['success'=>false,'error'=>'Этот урок не относится к предмету ученика или недоступен ему.'],400);
             }
-            db()->prepare('UPDATE homework_submissions SET accepted_lesson_id=? WHERE id=? AND student_id=? AND status="Проверено"')
-                ->execute([$targetLesson,$homeworkId,$homework['student_id']]);
-            audit($actor,'teacher.homework_lesson_link_updated','homework_submission',$homeworkId,['lesson_id'=>$targetLesson]);
+            try {
+                db()->prepare('UPDATE homework_submissions SET accepted_lesson_id=? WHERE id=? AND student_id=? AND status="Проверено"')
+                    ->execute([$targetLesson,$homeworkId,$homework['student_id']]);
+            } catch(Throwable $e) {
+                error_log('Subtext homework lesson link database update failed: '.$e->getMessage());
+                jsonResponse(['success'=>false,'error'=>'Не удалось сохранить привязку к уроку. Техническая ошибка записана в журнал.'],500);
+            }
+            try {
+                audit($actor,'teacher.homework_lesson_link_updated','homework_submission',$homeworkId,['lesson_id'=>$targetLesson]);
+            } catch(Throwable $e) {
+                error_log('Subtext homework lesson link audit failed: '.$e->getMessage());
+            }
             jsonResponse(['success'=>true,'lessonId'=>$targetLesson]);
         }
 
