@@ -286,9 +286,14 @@ window.teacherRenderAdmin = async function () {
     const students = data.students.map(s =>
       '<div class="admin-list-item"><strong>' + esc(s.display_name) + '</strong> <span class="status">' + esc(s.legacy_id) + '</span><div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + (Number(s.is_active) ? "" : " · отключён") + '</div></div>'
     ).join("");
-    const teachers = data.teachers.map(t =>
-      '<div class="admin-list-item"><strong>' + esc(t.display_name) + '</strong> <span class="status">' + esc(t.role) + '</span><div class="admin-hint">Логин: ' + esc(t.legacy_login || "—") + ' · ' + esc(t.courses || "Нет назначенных предметов") + (Number(t.is_active) ? "" : " · отключён") + '</div></div>'
-    ).join("");
+    const teachers = data.teachers.map(t => {
+      const active = Number(t.account_active ?? t.is_active) && Number(t.is_active);
+      const isOwner = t.role === "owner" || t.account_type === "owner";
+      const actions = isOwner ? "" : (active
+        ? '<button type="button" data-reset-teacher="' + esc(t.id) + '">Сбросить пароль</button><button type="button" class="danger" data-deactivate-teacher="' + esc(t.id) + '">Отключить</button>'
+        : '<button type="button" data-restore-teacher="' + esc(t.id) + '">Восстановить доступ</button>');
+      return '<div class="admin-list-item"><strong>' + esc(t.display_name) + '</strong> <span class="status">' + esc(t.role) + '</span><div class="admin-hint">Логин: ' + esc(t.legacy_login || "—") + ' · ' + esc(t.courses || "Нет назначенных предметов") + (active ? "" : " · отключён") + '</div><div class="admin-toolbar">' + actions + '</div></div>';
+    }).join("");
     root.innerHTML = `
       <div id="admin-result"></div>
       <div class="admin-grid">
@@ -355,6 +360,26 @@ window.teacherRenderAdmin = async function () {
       try { await api("teacher_admin_enroll_student", {studentId:f.get("studentId"),courseCode:f.get("courseCode")}); await teacherRenderAdmin(); }
       catch (error) { alert(error.message); }
     });
+    root.querySelectorAll("[data-reset-teacher]").forEach(button => button.addEventListener("click", async () => {
+      const teacher = data.teachers.find(t => t.id === button.dataset.resetTeacher); if (!teacher) return;
+      if (!confirm("Создать новый временный пароль для преподавателя «" + teacher.display_name + "»? Его текущие сеансы будут завершены.")) return;
+      try {
+        const result = await api("teacher_admin_reset_teacher_password", {teacherId:teacher.id});
+        showAdminCredential("Пароль преподавателя сброшен", teacher.legacy_login, result.temporaryPassword);
+      } catch (error) { alert(error.message); }
+    }));
+    root.querySelectorAll("[data-deactivate-teacher]").forEach(button => button.addEventListener("click", async () => {
+      const teacher = data.teachers.find(t => t.id === button.dataset.deactivateTeacher); if (!teacher) return;
+      if (!confirm("Отключить аккаунт преподавателя «" + teacher.display_name + "»? Он не сможет войти, но история занятий сохранится.")) return;
+      try { await api("teacher_admin_set_teacher_active", {teacherId:teacher.id,active:false}); await teacherRenderAdmin(); }
+      catch (error) { alert(error.message); }
+    }));
+    root.querySelectorAll("[data-restore-teacher]").forEach(button => button.addEventListener("click", async () => {
+      const teacher = data.teachers.find(t => t.id === button.dataset.restoreTeacher); if (!teacher) return;
+      if (!confirm("Восстановить доступ преподавателя «" + teacher.display_name + "»?")) return;
+      try { await api("teacher_admin_set_teacher_active", {teacherId:teacher.id,active:true}); await teacherRenderAdmin(); }
+      catch (error) { alert(error.message); }
+    }));
     document.getElementById("admin-teacher-form").addEventListener("submit", async e => {
       e.preventDefault(); const f = new FormData(e.currentTarget);
       const courseCodes = [...e.currentTarget.querySelectorAll('input[name="teacherCourse"]:checked')].map(x=>x.value);
