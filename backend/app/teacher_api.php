@@ -471,16 +471,16 @@ function teacherApi(string $action,array $input): never {
         if($id==='')jsonResponse(['success'=>false,'error'=>'Не выбрана работа.'],400);
         $pdo=db();$pdo->beginTransaction();$deleteStoragePath=null;
         try{
-            $q=$pdo->prepare('SELECT id,student_id,course_id,status,storage_path FROM homework_submissions WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
+            $q=$pdo->prepare('SELECT id,student_id,course_id,status,storage_path,coins_awarded FROM homework_submissions WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
             if(!$row||!in_array($row['course_id'],$courseIds,true))throw new DomainException('Работа не найдена или нет доступа.');
             if($status==='Проверено'){
                 $lessonId=trim((string)($input['lessonId']??''));
                 if($lessonId==='')throw new DomainException('Выберите урок, к которому прикрепить принятое задание.');
                 $q=$pdo->prepare('SELECT l.id FROM lessons l WHERE l.id=? AND l.course_id=? AND (NOT EXISTS (SELECT 1 FROM lesson_assignments la WHERE la.lesson_id=l.id) OR EXISTS (SELECT 1 FROM lesson_assignments la WHERE la.lesson_id=l.id AND la.student_id=?)) LIMIT 1');$q->execute([$lessonId,$row['course_id'],$row['student_id']]);
                 if(!$q->fetch())throw new DomainException('Выбранный урок не относится к предмету этой работы.');
-                $alreadyAccepted=$row['status']==='Проверено';
+                $alreadyAccepted=$row['status']==='Проверено';$award=$alreadyAccepted?(int)$row['coins_awarded']:10;
                 $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=?,coins_awarded=?,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
-                    ->execute([$status,$lessonId,10,$feedback!==''?$feedback:null,$id]);
+                    ->execute([$status,$lessonId,$award,$feedback!==''?$feedback:null,$id]);
                 if(!$alreadyAccepted)$pdo->prepare('UPDATE student_profiles SET coins=coins+10 WHERE id=?')->execute([$row['student_id']]);
             }elseif($status==='Не принято'){
                 if($row['status']==='Проверено')throw new DomainException('Уже принятое задание нельзя отклонить без отдельной корректировки.');
@@ -503,7 +503,7 @@ function teacherApi(string $action,array $input): never {
             $file=$base?realpath(rtrim($root,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$deleteStoragePath):false;
             if($base&&$file&&str_starts_with($file,$base.DIRECTORY_SEPARATOR)&&is_file($file))@unlink($file);
         }
-        jsonResponse(['success'=>true,'coinsAwarded'=>$status==='Проверено'?10:0]);
+        jsonResponse(['success'=>true,'coinsAwarded'=>$status==='Проверено'&&!$alreadyAccepted?10:0]);
     }
 
     if($action==='teacher_save_individual_slots'){
