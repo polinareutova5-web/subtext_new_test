@@ -4,6 +4,43 @@ const teacherAdminBaseLoadTab = window.loadTab;
 window.loadTab = async function () {
   if (activeTab === "student-management") { await teacherRenderStudentManagement(); return; }
   if (activeTab === "admin") { await teacherRenderAdmin(); return; }
+  if (activeTab === "homework") {
+    const root = document.getElementById("content");
+    document.getElementById("section-title").textContent = "Домашние задания";
+    root.innerHTML = '<div class="empty">Загружаем работы…</div>';
+    try {
+      const [data, content] = await Promise.all([api("teacher_get_homework", {course:course()}), api("teacher_get_content", {course:course()})]);
+      const lessons = content.lessons || [];
+      const pending = (data.homework || []).filter(h => h.status === "На проверке");
+      const reviewed = (data.homework || []).filter(h => ["Проверено","Не принято"].includes(h.status));
+      const fileLink = h => h.has_private_file ? '../api/homework-file.php?id=' + encodeURIComponent(h.id) : (h.legacy_file_url || '');
+      const renderPending = h => {
+        const options = lessons.filter(l => l.course === h.course).map(l => '<option value="' + esc(l.id) + '"' + (String(l.lesson_number) === String(h.lesson_number) ? ' selected' : '') + '>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</option>').join('');
+        const link = fileLink(h);
+        return '<article class="item"><div class="toolbar"><span class="status">На проверке</span><small>' + esc(h.course) + ' · урок ' + esc(h.lesson_number) + '</small></div><h3>' + esc(h.display_name) + ' · ID ' + esc(h.student_id) + '</h3><p>' + esc(h.comment || "Без комментария") + '</p><p>' + esc(h.submitted_at) + (h.file_name ? ' · ' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(h.file_name) + '</a>' : esc(h.file_name)) : '') + '</p><label>Прикрепить к уроку</label><select data-hw-lesson="' + esc(h.id) + '"><option value="">Выберите урок</option>' + options + '</select><textarea data-hw-feedback="' + esc(h.id) + '" placeholder="Комментарий преподавателя">' + esc(h.teacher_feedback || '') + '</textarea><div class="toolbar"><button data-hw-accept="' + esc(h.id) + '">✓ Принять · +10 монет</button><button data-hw-reject="' + esc(h.id) + '">Не принять</button><button class="danger" data-hw-delete="' + esc(h.id) + '">Удалить</button></div></article>';
+      };
+      const renderReviewed = h => '<article class="item"><div class="toolbar"><span class="status">' + esc(h.status) + '</span><small>' + esc(h.course) + ' · урок ' + esc(h.lesson_number) + '</small></div><h3>' + esc(h.display_name) + ' · ID ' + esc(h.student_id) + '</h3><p>' + esc(h.file_name || 'Файл') + ' · ' + esc(h.coins_awarded || 0) + ' монет начислено</p>' + (h.teacher_feedback ? '<p>' + esc(h.teacher_feedback) + '</p>' : '') + '</article>';
+      root.innerHTML = '<h3>Новые работы (' + pending.length + ')</h3>' + (pending.length ? pending.map(renderPending).join('') : '<div class="empty">Новых работ нет.</div>') + '<h3>Проверенные работы</h3>' + (reviewed.length ? reviewed.map(renderReviewed).join('') : '<div class="empty">Проверенных работ пока нет.</div>');
+      root.querySelectorAll('[data-hw-accept]').forEach(b => b.addEventListener('click', async () => {
+        const id=b.dataset.hwAccept, lessonId=root.querySelector('[data-hw-lesson="' + id + '"]').value;
+        if(!lessonId){alert('Выберите урок, к которому прикрепить работу.');return;}
+        try { const result=await api('teacher_review_homework',{homeworkId:id,status:'Проверено',lessonId,feedback:root.querySelector('[data-hw-feedback="' + id + '"]').value}); alert('Работа принята. Начислено ' + (result.coinsAwarded || 10) + ' монет.'); await loadTab(); }
+        catch(e){alert(e.message);}
+      }));
+      root.querySelectorAll('[data-hw-reject]').forEach(b => b.addEventListener('click', async () => {
+        const id=b.dataset.hwReject;
+        try { await api('teacher_review_homework',{homeworkId:id,status:'Не принято',feedback:root.querySelector('[data-hw-feedback="' + id + '"]').value}); await loadTab(); }
+        catch(e){alert(e.message);}
+      }));
+      root.querySelectorAll('[data-hw-delete]').forEach(b => b.addEventListener('click', async () => {
+        const id=b.dataset.hwDelete;
+        if(!confirm('Убрать эту работу из списка? Монеты не начисляются.'))return;
+        try { await api('teacher_review_homework',{homeworkId:id,status:'Удалено'}); await loadTab(); }
+        catch(e){alert(e.message);}
+      }));
+    } catch (e) { root.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
+    return;
+  }
   if (activeTab === "orders") {
     document.getElementById("section-title").textContent = "Заказы учеников";
     const root = document.getElementById("content");
@@ -28,7 +65,6 @@ window.loadTab = async function () {
     try {
       const data = await api("teacher_get_content", {course: course()});
       const sections = [
-        ["Уроки", "lesson", data.lessons, x => x.lesson_number + " · " + (x.title || "Без названия")],
         ["Материалы", "material", data.materials, x => x.title],
         ["Магазин", "shop", data.shop, x => x.title + " · " + x.price + " мон."],
         ["Достижения", "achievement", data.achievements, x => x.title]
@@ -56,7 +92,7 @@ window.loadTab = async function () {
     const toolbar = document.createElement("div");
     toolbar.className = "toolbar";
     toolbar.style.marginBottom = "16px";
-    toolbar.innerHTML = '<button id="add-individual-slot">+ Индивидуальный слот</button><button id="add-group-slot">+ Групповое занятие</button>';
+    toolbar.innerHTML = '<button id="add-individual-slot">+ Расписание на день</button><button id="add-group-slot">+ Групповое занятие</button>';
     root.prepend(toolbar);
     document.getElementById("add-individual-slot").addEventListener("click", () => teacherAddSlot(false));
     document.getElementById("add-group-slot").addEventListener("click", () => teacherAddSlot(true));
@@ -96,17 +132,27 @@ window.teacherEditProgress = async function (student) {
 };
 
 window.teacherAddSlot = async function (isGroup) {
+  if (!isGroup) {
+    const root=document.getElementById("content");
+    let panel=document.getElementById("daily-slot-builder");
+    if(panel){panel.remove();return;}
+    panel=document.createElement("section");panel.id="daily-slot-builder";panel.className="admin-section";
+    panel.innerHTML='<h3>Создать расписание на день</h3><p class="admin-hint">Укажите одну дату и добавьте нужное количество времён. Время можно выбрать из списка или изменить вручную.</p><form id="daily-slots-form" class="admin-form"><label>Дата</label><input name="date" type="date" required><div id="daily-slot-times"></div><button type="button" id="daily-slot-add-time">＋ Добавить время</button><button type="submit">Создать слоты</button></form><hr><h3>Копировать расписание на другие даты</h3><form id="copy-daily-slots-form" class="admin-form"><label>Скопировать расписание с даты</label><input name="sourceDate" type="date" required><label>Даты, на которые вставить (каждая с новой строки)</label><textarea name="targetDates" rows="3" placeholder="2027-01-05&#10;2027-01-07" required></textarea><button type="submit">Копировать расписание</button></form>';
+    root.prepend(panel);
+    const rows=panel.querySelector("#daily-slot-times");
+    const addTime=()=>{const line=document.createElement("div");line.className="toolbar";line.style.margin="8px 0";line.innerHTML='<input type="time" step="900" value="10:00" required><button type="button" class="danger">Убрать</button>';line.querySelector("button").onclick=()=>line.remove();rows.append(line);};
+    addTime();addTime();addTime();
+    panel.querySelector("#daily-slot-add-time").onclick=addTime;
+    panel.querySelector("#daily-slots-form").onsubmit=async e=>{e.preventDefault();const times=[...rows.querySelectorAll('input[type="time"]')].map(x=>x.value).filter(Boolean);if(!times.length){alert("Добавьте хотя бы одно время.");return;}try{const result=await api("teacher_save_individual_slots",{course:course(),date:e.currentTarget.elements.date.value,times});alert("Создано: "+result.created.length+". Пропущено (уже существовали): "+result.skipped.length+".");await loadTab();}catch(err){alert(err.message);}};
+    panel.querySelector("#copy-daily-slots-form").onsubmit=async e=>{e.preventDefault();const dates=e.currentTarget.elements.targetDates.value.split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);try{const result=await api("teacher_copy_individual_day",{course:course(),sourceDate:e.currentTarget.elements.sourceDate.value,targetDates:dates});alert("Скопировано слотов: "+result.created+". Уже существовало: "+result.skipped+".");await loadTab();}catch(err){alert(err.message);}};
+    return;
+  }
   const date = prompt("Дата (ГГГГ-ММ-ДД):"); if (!date) return;
   const time = prompt("Время (ЧЧ:ММ):"); if (!time) return;
   try {
-    if (isGroup) {
-      const title = prompt("Название группового занятия:"); if (!title) return;
-      const capacity = prompt("Количество мест:", "2"); if (capacity === null) return;
-      await api("teacher_save_group_slot", {course: course(), date, time, title, capacity: Number(capacity)});
-    } else {
-      const contact = prompt("Контакт или комментарий (необязательно):") || "";
-      await api("teacher_save_individual_slot", {course: course(), date, time, contact});
-    }
+    const title = prompt("Название группового занятия:"); if (!title) return;
+    const capacity = prompt("Количество мест:", "2"); if (capacity === null) return;
+    await api("teacher_save_group_slot", {course: course(), date, time, title, capacity: Number(capacity)});
     await loadTab();
   } catch (e) { alert(e.message); }
 };
@@ -462,8 +508,8 @@ async function teacherOpenStudentCard(studentId) {
       '<section class="student-profile-head"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><div><h2>' + esc(s.display_name) + '</h2><p>ID / логин: <b>' + esc(s.legacy_id) + '</b> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="toolbar"><label class="button-like" for="student-avatar-file">Загрузить / заменить аватар</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="danger" id="student-avatar-reset">Вернуть стандартную аватарку</button></div><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div></section>' +
       '<section class="student-detail-section"><h3>Личная информация и показатели</h3><div class="student-detail-stats">' +
       '<article class="student-detail-stat"><small>Монеты</small><strong>' + esc(s.coins) + '</strong><button type="button" id="student-edit-profile-2">Изменить данные и монеты</button></article>' +
-      '<article class="student-detail-stat"><small>Осталось уроков</small><strong>' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" id="student-edit-lessons-remaining">Изменить количество</button></article>' + progressCards + '</div></section>' +
-      '<section class="student-detail-section"><div class="student-section-heading"><div><h3>Уроки и материалы</h3><p class="admin-hint">Уроки, презентации и домашние задания ученика.</p></div><button type="button" id="student-toggle-lesson-tools" class="student-add-button">＋ Добавить</button></div>' +
+      '<article class="student-detail-stat"><small>Осталось уроков</small><strong>' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" id="student-edit-lessons-remaining">Изменить количество</button></article>' + '<article class="student-detail-stat"><small>Ссылка на урок</small><a href="' + esc(s.legacy_lesson_link || '#') + '" target="_blank" rel="noopener"' + (s.legacy_lesson_link ? '' : ' hidden') + '>Открыть ссылку</a><button type="button" id="student-edit-lesson-link">Изменить ссылку</button></article>' + progressCards + '</div></section>' +
+      '<section class="student-detail-section"><div class="student-section-heading"><div><h3>Уроки</h3><p class="admin-hint">Уроки, презентации и домашние задания этого ученика.</p></div><button type="button" id="student-toggle-lesson-tools" class="student-add-button">＋ Добавить</button></div>' +
       (lessonRows || '<div class="admin-hint">Пока нет назначенных уроков.</div>') +
       '<details class="student-lesson-tools" id="student-lesson-tools"><summary>Добавить новый урок или назначить существующий</summary><div class="student-lesson-tools-inner"><h4>Новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
       '<label>Предмет</label><select name="course" required>' + courseOptions + '</select><label>Номер урока</label><input name="number" required placeholder="Например, 1"><label>Название</label><input name="title" placeholder="Тема урока"><label>Ссылка на презентацию</label><input name="lessonUrl" type="url" placeholder="https://…"><label>Ссылка на домашнее задание</label><input name="homeworkUrl" type="url" placeholder="https://…"><button type="submit">Создать и назначить ученику</button></form>' +
@@ -498,6 +544,12 @@ async function teacherOpenStudentCard(studentId) {
       if (details.open) details.scrollIntoView({behavior:"smooth",block:"nearest"});
     });
     document.getElementById("student-edit-profile-2").addEventListener("click", editProfile);
+    document.getElementById("student-edit-lesson-link").addEventListener("click", async () => {
+      const lessonLink = prompt("Личная ссылка на онлайн-урок ученика (можно оставить пустой):", s.legacy_lesson_link || "");
+      if (lessonLink === null) return;
+      try { await api("teacher_admin_update_student_lesson_link", {studentId:s.id,lessonLink:lessonLink.trim()}); await teacherOpenStudentCard(studentId); }
+      catch (e) { alert(e.message); }
+    });
     document.getElementById("student-reset-password").addEventListener("click", async () => {
       if (!confirm("Сбросить пароль ученика? Все его активные сессии завершатся.")) return;
       try { const result = await api("teacher_admin_reset_student_password", {studentId:s.id}); showAdminCredential("Временный пароль ученика", s.legacy_id, result.temporaryPassword); }
