@@ -1598,6 +1598,13 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
 .profile-quick-actions{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
 .profile-action-link{min-height:0;margin:0;padding:5px 8px;border:0;background:transparent;color:#66819b;font:600 .78rem Poppins,sans-serif;box-shadow:none}
 .profile-action-link:hover{transform:none;background:rgba(255,255,255,.55);box-shadow:none}
+
+/* Illustrated Subtext medals and visible cabinet loading errors */
+.profile-badges{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0}
+.profile-medal{position:relative;display:inline-flex;width:48px;height:56px;align-items:center;justify-content:center;flex:0 0 auto}
+.profile-medal img{display:block;width:100%;height:100%;object-fit:contain}
+.profile-medal b{position:absolute;top:38%;left:0;right:0;text-align:center;color:#79511c;font-size:10px;line-height:1;font-weight:900;text-shadow:0 1px 1px #fff}
+#loading{max-width:760px;margin:20px auto;padding:18px 22px;text-align:center;color:#29445a;background:#fff;border:1px solid #e1e8ed;border-radius:14px;line-height:1.55}
 </style>
 </head>
 
@@ -1896,7 +1903,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.17/index.global.min.js"></script>
-    <script src="subtext.js?v=20261229-homework-time-2"></script>
+    <script src="subtext.js?v=20261230-medals-error-1"></script>
 
   <div class="hearts-container" id="hearts"></div>
 
