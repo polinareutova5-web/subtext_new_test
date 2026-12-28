@@ -97,7 +97,7 @@ function teacherApi(string $action,array $input): never {
     // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
         $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
-            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link'];
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_homework_lesson'];
         $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
         if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
             jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
@@ -140,6 +140,29 @@ function teacherApi(string $action,array $input): never {
             }
             jsonResponse(['success'=>true,'student'=>$student,'courses'=>$coursesForStudent,'lessons'=>$lessonsForStudent,
                 'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent]);
+        }
+
+        if($action==='teacher_admin_update_homework_lesson'){
+            $homeworkId=trim((string)($input['homeworkId']??''));$lessonId=trim((string)($input['lessonId']??''));
+            if($homeworkId==='')jsonResponse(['success'=>false,'error'=>'Не выбрана домашняя работа.'],400);
+            $q=db()->prepare('SELECT id,student_id,course_id,status FROM homework_submissions WHERE id=? LIMIT 1');
+            $q->execute([$homeworkId]);$homework=$q->fetch();
+            if(!$homework||!in_array($homework['course_id'],$courseIds,true))jsonResponse(['success'=>false,'error'=>'Работа не найдена или нет доступа.'],404);
+            if($homework['status']!=='Проверено')jsonResponse(['success'=>false,'error'=>'Сначала примите домашнюю работу.'],409);
+            $targetLesson=null;
+            if($lessonId!==''){
+                $q=db()->prepare('SELECT l.id FROM lessons l
+                    WHERE l.id=? AND l.course_id=?
+                    AND (NOT EXISTS(SELECT 1 FROM lesson_assignments la0 WHERE la0.lesson_id=l.id)
+                         OR EXISTS(SELECT 1 FROM lesson_assignments la1 WHERE la1.lesson_id=l.id AND la1.student_id=?))
+                    LIMIT 1');
+                $q->execute([$lessonId,$homework['course_id'],$homework['student_id']]);$targetLesson=$q->fetchColumn();
+                if(!$targetLesson)jsonResponse(['success'=>false,'error'=>'Этот урок не относится к предмету ученика или недоступен ему.'],400);
+            }
+            db()->prepare('UPDATE homework_submissions SET accepted_lesson_id=? WHERE id=? AND student_id=? AND status="Проверено"')
+                ->execute([$targetLesson,$homeworkId,$homework['student_id']]);
+            audit($actor,'teacher.homework_lesson_link_updated','homework_submission',$homeworkId,['lesson_id'=>$targetLesson]);
+            jsonResponse(['success'=>true,'lessonId'=>$targetLesson]);
         }
 
         if($action==='teacher_admin_update_student_lesson_link'){
