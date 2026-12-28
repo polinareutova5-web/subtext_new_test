@@ -615,7 +615,8 @@ function collectScheduleItems({ courseFilter = false } = {}) {
           date: entry.date || entry.starts_at || "",
           time: entry.time || "",
           duration: "",
-          link: String(entry.link || entry.description || "").trim()
+          link: String(entry.link || entry.description || "").trim(),
+          status: String(entry.status || "booked")
         };
       }).filter(Boolean)
     : [];
@@ -728,7 +729,9 @@ function renderCalendar() {
     id: String(item.id || `lesson-${index}-${item.startDate.getTime()}`),
     title: getScheduleDisplayTitle(item),
     // Локальный Date без toISOString(): не сдвигаем урок через UTC.
-    start: item.startDate
+    start: item.startDate,
+    ...(item.status === "cancelled" ? { backgroundColor: "#d92d20", borderColor: "#b42318" } : {}),
+    ...(item.status === "missed" ? { backgroundColor: "#b54708", borderColor: "#93370d" } : {})
   }));
 
   if (window.FullCalendar) {
@@ -755,10 +758,11 @@ function renderCalendar() {
   upcomingEl.innerHTML = scheduleList.length
     ? scheduleList.map(item => `
       <button type="button" class="upcoming-item" onclick="openLessonCard('${escapeAttr(item.id)}')">
-        <span class="upcoming-mark"></span>
+        <span class="upcoming-mark" style="${item.status === "cancelled" ? "background:#d92d20" : ""}"></span>
         <span><span class="upcoming-date">${formatDate(item.startDate)}</span><br>
         <span class="upcoming-time">${formatTime(item.startDate)}</span></span>
         ${shouldShowScheduleSubject() ? `<span class="upcoming-title">${escapeHtml(item.subject)}</span>` : ""}
+        ${item.status === "cancelled" ? '<span style="color:#b42318;font-weight:700">Отменено</span>' : ""}
       </button>`
     ).join("")
     : '<p style="color:var(--muted);line-height:1.7">Ближайших занятий пока нет.</p>';
@@ -931,6 +935,65 @@ if (lessonLinkEl) {
    }
  }
 
+
+async function toggleBookingHistory() {
+  const panel = document.getElementById("booking-history");
+  if (!panel) return;
+  const opening = panel.classList.contains("hidden");
+  panel.classList.toggle("hidden");
+  if (opening) await loadBookingHistory();
+}
+
+async function loadBookingHistory() {
+  const panel = document.getElementById("booking-history");
+  if (!panel) return;
+  panel.innerHTML = '<p style="color:var(--muted);padding:12px">Загружаем историю записей…</p>';
+  try {
+    const response = await authorizedFetch(buildUrl({ action: "get_booking_history", userId }));
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Не удалось загрузить историю.");
+    const rows = data.bookings || [];
+    if (!rows.length) {
+      panel.innerHTML = '<p style="color:var(--muted);padding:12px">Записей пока нет.</p>';
+      return;
+    }
+    const now = Date.now();
+    panel.innerHTML = rows.map(item => {
+      const status = item.status === "cancelled" ? "Отменено"
+        : item.status === "missed" ? "Пропущено"
+        : new Date(item.starts_at).getTime() < now ? "Состоялось" : "Предстоит";
+      const cancelled = item.status === "cancelled";
+      const missed = item.status === "missed";
+      const course = getCourseLabel(item.course || item.course_name || "");
+      return '<article style="padding:12px 14px;margin:8px 0;border:1px solid ' + (cancelled ? '#f2b8b5' : missed ? '#f2d0a5' : '#dceafa') + ';border-radius:14px;background:' + (cancelled ? '#fff3f2' : missed ? '#fff8ed' : '#fff') + '">' +
+        '<div style="font-weight:700">' + escapeHtml(item.display_date_text || formatDate(item.starts_at)) + ' · ' + escapeHtml(item.display_time_text || formatTime(item.starts_at)) + '</div>' +
+        '<div style="margin-top:4px;color:var(--muted)">' + escapeHtml(course) + (item.title && item.title !== "Индивидуальное занятие" ? ' · ' + escapeHtml(item.title) : '') + '</div>' +
+        '<div style="margin-top:7px;font-weight:700;color:' + (cancelled ? '#b42318' : missed ? '#9a6700' : '#24547d') + '">' + status + '</div></article>';
+    }).join("");
+  } catch (error) {
+    panel.innerHTML = '<p style="color:#b42318;padding:12px">' + escapeHtml(error.message || "Ошибка загрузки истории.") + '</p>';
+  }
+}
+
+async function changeOwnStudentPassword() {
+  const password = prompt("Введите новый пароль (не менее 10 символов):");
+  if (password === null) return;
+  if (password.length < 10 || password.length > 128) {
+    alert("Пароль должен содержать от 10 до 128 символов.");
+    return;
+  }
+  try {
+    const response = await authorizedFetch(API_URL, {
+      method: "POST",
+      body: JSON.stringify({ action: "change_password", password })
+    });
+    const data = await response.json();
+    if (!response.ok || !data.success) throw new Error(data.error || "Не удалось изменить пароль.");
+    alert("Пароль успешно изменён.");
+  } catch (error) {
+    alert(error.message || "Ошибка при смене пароля.");
+  }
+}
 
 async function changeStudentAvatar(input) {
   const file = input?.files?.[0];
