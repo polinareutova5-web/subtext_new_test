@@ -1638,6 +1638,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
             <input id="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="changeStudentAvatar(this)">
             <button type="button" class="avatar-edit-button" onclick="document.getElementById('avatar-file-input').click()">Изменить аватар</button>
             <p id="avatar-edit-status" class="avatar-edit-status" role="status" aria-live="polite"></p>
+            <button type="button" onclick="changeOwnStudentPassword()" style="margin-top:8px;padding:9px 14px;border:1px solid #b9d8f3;border-radius:12px;background:#fff;color:#176fe5;font:inherit;font-weight:600;cursor:pointer">Изменить пароль</button>
           </div>
 
           <div class="profile-copy">
@@ -1699,6 +1700,8 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
             <div class="card-title-row"><h2 class="mini-title">Календарь</h2></div>
             <div id="lesson-calendar"></div>
             <div id="upcoming-lessons" class="upcoming-list"></div>
+            <button type="button" class="booking-history-toggle" onclick="toggleBookingHistory()" style="margin-top:14px;width:100%;padding:12px 16px;border:1px solid #b9d8f3;border-radius:14px;background:#f3f9ff;color:#176fe5;font:inherit;font-weight:700;cursor:pointer">История записей</button>
+            <div id="booking-history" class="hidden" style="margin-top:14px" aria-live="polite"></div>
           </div>
         </aside>
         </div>
@@ -1912,7 +1915,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.17/index.global.min.js"></script>
-    <script src="subtext.js?v=20261221-accessible-avatar"></script>
+    <script src="subtext.js?v=20261228-booking-history-password"></script>
 
   <div class="hearts-container" id="hearts"></div>
 
