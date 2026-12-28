@@ -429,7 +429,7 @@ function teacherApi(string $action,array $input): never {
 
     if($action==='teacher_get_students'){
         if(!$courseIds)jsonResponse(['success'=>true,'students'=>[]]);
-        $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.coins,s.lessons_remaining,c.code AS course,
+        $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.avatar_url,s.coins,s.lessons_remaining,c.code AS course,
             p.progress,p.level,p.school_rank,p.school_top_text
             FROM student_courses sc JOIN student_profiles s ON s.id=sc.student_id
             JOIN course_catalog c ON c.id=sc.course_id
