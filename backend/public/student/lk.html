@@ -1642,6 +1642,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
             <input id="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="changeStudentAvatar(this)">
             <button type="button" class="avatar-pencil-button" onclick="document.getElementById('avatar-file-input').click()" aria-label="Изменить аватар" title="Изменить аватар">✎</button>
           </div>
+          <div id="profile-badges" class="profile-badges" aria-label="Достижения ученика"></div>
           <div class="profile-quick-actions">
             <p id="avatar-edit-status" class="avatar-edit-status" role="status" aria-live="polite"></p>
             <button type="button" class="profile-action-link" onclick="changeOwnStudentPassword()">✎ Изменить пароль</button>
@@ -1900,7 +1901,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.17/index.global.min.js"></script>
-    <script src="subtext.js?v=20261229-session-refresh-1"></script>
+    <script src="subtext.js?v=20261229-achievement-medals-1"></script>
 
   <div class="hearts-container" id="hearts"></div>
 
