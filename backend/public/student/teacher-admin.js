@@ -203,8 +203,8 @@ window.teacherChangeOrder = async function (id, current) {
 
 
 window.showAdminCredential = function (title, login, password) {
-  const target = document.getElementById("admin-result") || document.getElementById("student-management-result");
-  if (!target) return;
+  const target = document.getElementById("admin-result") || document.getElementById("student-management-result") || document.getElementById("content");
+  if (!target) { alert(title + "\\nЛогин: " + login + "\\nВременный пароль: " + password); return; }
   const box = document.createElement("div");
   box.className = "credential-note";
   const heading = document.createElement("strong");
@@ -224,7 +224,14 @@ window.showAdminCredential = function (title, login, password) {
     catch (_) { const range = document.createRange(); range.selectNodeContents(pass); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); copy.textContent = "Выделите пароль и скопируйте"; }
   });
   box.append(heading, loginLine, pass, hint, copy);
-  target.replaceChildren(box);
+  if (target.id === "content") {
+    const previous = target.querySelector(".credential-note");
+    if (previous) previous.remove();
+    target.prepend(box);
+    box.scrollIntoView({behavior:"smooth",block:"start"});
+  } else {
+    target.replaceChildren(box);
+  }
 };
 
 
@@ -503,8 +510,13 @@ async function teacherOpenStudentCard(studentId) {
     const progressCards = d.courses.map(c => '<article class="student-detail-stat"><small>' + esc(c.name) + '</small><strong>' + esc(c.progress ?? 0) + '%</strong><span>Уровень: ' + esc(c.level || "не указан") + '</span><button type="button" data-edit-progress="' + esc(c.code) + '">Изменить прогресс</button></article>').join("");
     const lessonRows = d.lessons.map(l => '<article class="student-detail-item"><strong>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</strong><div class="admin-hint">' + esc(l.course) + '</div><div class="toolbar">' +
       (l.lesson_url ? '<a href="' + esc(l.lesson_url) + '" target="_blank" rel="noopener">Презентация</a>' : '<span class="admin-hint">Презентация не добавлена</span>') +
-      (l.homework_url ? '<a href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '') + '</div></article>').join("");
-    const homeworkRows = d.homework.map(h => '<article class="student-detail-item"><strong>Урок ' + esc(h.lesson_number) + ' · ' + esc(h.course) + '</strong><div class="admin-hint">' + esc(h.submitted_at) + ' · ' + esc(h.status) + '</div><p>' + esc(h.comment || "Без комментария") + '</p>' + (h.teacher_feedback ? '<small>Комментарий преподавателя: ' + esc(h.teacher_feedback) + '</small>' : '') + '</article>').join("");
+      (l.homework_url ? '<a href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '<span class="admin-hint">Домашнее задание не прикреплено</span>') +
+      '<button type="button" data-edit-student-lesson="' + esc(l.id) + '">Изменить</button></div></article>').join("");
+    const homeworkRows = d.homework.map(h => {
+      const lessonOptions = d.lessons.filter(l => l.course === h.course).map(l => '<option value="' + esc(l.id) + '"' + (String(h.accepted_lesson_id || '') === String(l.id) ? ' selected' : '') + '>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</option>').join("");
+      const association = h.status === "Проверено" ? '<div class="toolbar"><select data-homework-lesson="' + esc(h.id) + '"><option value="">Не прикреплять к уроку</option>' + lessonOptions + '</select><button type="button" data-save-homework-lesson="' + esc(h.id) + '">Сохранить привязку</button></div>' : '<small class="admin-hint">Привязать к уроку можно после принятия работы.</small>';
+      return '<article class="student-detail-item"><strong>Урок ' + esc(h.lesson_number) + ' · ' + esc(h.course) + '</strong><div class="admin-hint">' + esc(h.submitted_at) + ' · ' + esc(h.status) + '</div><p>' + esc(h.comment || "Без комментария") + '</p>' + (h.teacher_feedback ? '<small>Комментарий преподавателя: ' + esc(h.teacher_feedback) + '</small>' : '') + association + '</article>';
+    }).join("");
     const bookingRows = d.bookings.map(b => '<article class="student-detail-item"><strong>' + esc(b.display_date_text || b.starts_at) + ' · ' + esc(b.display_time_text || "") + '</strong><div class="admin-hint">' + esc(b.course) + ' · ' + esc(b.status === "cancelled" ? "Отменено" : b.status === "missed" ? "Пропущено" : new Date(b.starts_at).getTime() < Date.now() ? "Состоялось" : "Предстоит") + '</div></article>').join("");
     root.innerHTML = '<div class="student-card-toolbar"><button type="button" id="student-back">← Все ученики</button><button type="button" id="student-edit-profile">Изменить данные</button><button type="button" class="danger" id="student-reset-password">Сбросить пароль</button></div>' +
       '<section class="student-profile-head"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><div><h2>' + esc(s.display_name) + '</h2><p>ID / логин: <b>' + esc(s.legacy_id) + '</b> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="toolbar"><label class="button-like" for="student-avatar-file">Загрузить / заменить аватар</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="danger" id="student-avatar-reset">Вернуть стандартную аватарку</button></div><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div></section>' +
@@ -554,9 +566,33 @@ async function teacherOpenStudentCard(studentId) {
     });
     document.getElementById("student-reset-password").addEventListener("click", async () => {
       if (!confirm("Сбросить пароль ученика? Все его активные сессии завершатся.")) return;
-      try { const result = await api("teacher_admin_reset_student_password", {studentId:s.id}); showAdminCredential("Временный пароль ученика", s.legacy_id, result.temporaryPassword); }
-      catch (e) { alert(e.message); }
+      try {
+        const result = await api("teacher_admin_reset_student_password", {studentId:s.id});
+        if (!result || !result.temporaryPassword) throw new Error("Сервер не вернул временный пароль. Не удалось подтвердить сброс — попробуйте ещё раз.");
+        showAdminCredential("Временный пароль ученика", s.legacy_id, result.temporaryPassword);
+      } catch (e) { alert(e.message); }
     });
+    root.querySelectorAll("[data-edit-student-lesson]").forEach(button => button.addEventListener("click", async () => {
+      const lesson = d.lessons.find(item => String(item.id) === button.dataset.editStudentLesson);
+      if (!lesson) return;
+      const lessonNumber = prompt("Номер урока:", lesson.lesson_number || ""); if (lessonNumber === null) return;
+      const title = prompt("Тема / название урока:", lesson.title || ""); if (title === null) return;
+      const subject = prompt("Подпись предмета (можно оставить пустой):", lesson.subject_label || ""); if (subject === null) return;
+      const lessonUrl = prompt("Ссылка на презентацию (пустое поле удалит ссылку):", lesson.lesson_url || ""); if (lessonUrl === null) return;
+      const homeworkUrl = prompt("Ссылка на домашнее задание (пустое поле открепит его):", lesson.homework_url || ""); if (homeworkUrl === null) return;
+      try {
+        await api("teacher_save_lesson", {course:lesson.course,id:lesson.id,lessonNumber,title,subject,lessonUrl,homeworkUrl});
+        await teacherOpenStudentCard(studentId);
+      } catch (e) { alert(e.message); }
+    }));
+    root.querySelectorAll("[data-save-homework-lesson]").forEach(button => button.addEventListener("click", async () => {
+      const homeworkId = button.dataset.saveHomeworkLesson;
+      const lessonId = root.querySelector('[data-homework-lesson="' + homeworkId + '"]').value;
+      try {
+        await api("teacher_admin_update_homework_lesson", {homeworkId,lessonId});
+        await teacherOpenStudentCard(studentId);
+      } catch (e) { alert(e.message); }
+    }));
     root.querySelectorAll("[data-edit-progress]").forEach(button => button.addEventListener("click", async () => {
       const c = d.courses.find(x => x.code === button.dataset.editProgress); if (!c) return;
       const progress = prompt("Прогресс по предмету (0–100):", c.progress ?? 0); if (progress === null) return;
