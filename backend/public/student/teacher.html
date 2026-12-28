@@ -10,6 +10,25 @@
 .credential-note code{display:block;word-break:break-all;font-size:16px;padding:10px;background:#fff;border-radius:8px;margin:8px 0}
 .admin-hint{font-size:13px;color:#71869a;line-height:1.5}.admin-action{width:auto}.admin-toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 
+
+/* Calm, readable student rows and illustrated achievement medals */
+.admin-list-item.student-overview-card{background:#fff;border:1px solid #e3e8ec;border-radius:15px;box-shadow:0 4px 14px rgba(35,58,77,.045);color:#29445a}
+.student-overview-card .welcome{align-items:flex-start}
+.student-overview-card strong{color:#263f54}
+.student-overview-card .admin-hint{color:#586e80}
+.student-overview-card .status{background:#f0f3f5;color:#455b6d;border:1px solid #e2e7eb}
+.student-overview-card .toolbar button{background:#eef3f6;color:#31516a;border:1px solid #dce5eb;box-shadow:none}
+.student-overview-card .toolbar button.danger{background:#fff1f1;color:#9e4350;border-color:#f0d7d9}
+.table-scroll tbody tr{background:#fff}
+.table-scroll tbody td{color:#30495e}
+.table-scroll tbody tr:hover{background:#f6f8fa}
+.admin-list-item .admin-hint{color:#586e80}
+.student-badge-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
+.student-medal{position:relative;display:inline-flex;width:48px;height:54px;align-items:center;justify-content:center;flex:0 0 auto}
+.student-medal img{display:block;width:100%;height:100%;object-fit:contain}
+.student-medal b{position:absolute;top:38%;left:0;right:0;text-align:center;color:#79511c;font-size:10px;line-height:1;font-weight:900;text-shadow:0 1px 1px #fff}
+.student-badge-controls{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
+.student-badge-controls label{display:flex;gap:6px;align-items:center;color:#42586b}
 </style></head><body>
 <header class="top"><div class="brand">SUBTEXT</div><div class="toolbar"><span id="teacher-name" class="muted"></span><button type="button" onclick="changeOwnTeacherPassword()">Сменить пароль</button><button class="danger" onclick="logout()">Выйти</button></div></header>
 <main class="wrap"><section class="welcome"><div><h1 style="margin:0 0 6px">Кабинет преподавателя</h1><div class="muted">Рабочее пространство Subtext</div></div><div class="toolbar"><label for="course">Предмет:</label><select id="course" onchange="loadTab()"></select></div></section>
@@ -63,4 +82,4 @@ async function changeOwnTeacherPassword(){
 }
 async function review(id,status){try{await api("teacher_review_homework",{homeworkId:id,status,feedback:document.getElementById("fb-"+id).value});await loadTab();}catch(e){alert(e.message);}}
 async function reply(id){try{await api("teacher_reply_support",{messageId:id,answer:document.getElementById("reply-"+id).value});await loadTab();}catch(e){alert(e.message);}}
-</script><script src="teacher-admin.js?v=20261229-achievement-medals-1"></script><script>init();</script></body></html>
+</script><script src="teacher-admin.js?v=20261230-calendar-medals-2"></script><script>init();setInterval(()=>{if(document.visibilityState==="visible")api("teacher_get_dashboard").catch(error=>console.warn("Session keep-alive skipped:",error));},120000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")api("teacher_get_dashboard").catch(error=>console.warn("Session refresh skipped:",error));});</script></body></html>
