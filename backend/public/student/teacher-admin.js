@@ -66,8 +66,7 @@ window.loadTab = async function () {
       const data = await api("teacher_get_content", {course: course()});
       const sections = [
         ["Материалы", "material", data.materials, x => x.title],
-        ["Магазин", "shop", data.shop, x => x.title + " · " + x.price + " мон."],
-        ["Достижения", "achievement", data.achievements, x => x.title]
+        ["Магазин", "shop", data.shop, x => x.title + " · " + x.price + " мон."]
       ];
       const cache = {};
       root.innerHTML = sections.map(s => {
@@ -508,7 +507,7 @@ async function teacherOpenStudentCard(studentId) {
     const personalLessonLink = rawLessonLink.startsWith("https://") || rawLessonLink.startsWith("http://") ? rawLessonLink : ""
     const courseOptions = d.courses.map(c => '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>').join("");
     const progressCards = d.courses.map(c => '<article class="student-detail-stat"><small>' + esc(c.name) + '</small><div class="student-editable"><strong class="student-inline-value">' + esc(c.progress ?? 0) + '%</strong><button type="button" class="student-edit-icon" data-edit-progress-field="' + esc(c.code) + '" data-field="progress" aria-label="Изменить прогресс" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">Уровень: ' + esc(c.level || "не указан") + '</span><button type="button" class="student-edit-icon" data-edit-progress-field="' + esc(c.code) + '" data-field="level" aria-label="Изменить уровень" title="Изменить">✎</button></div></article>').join("");
-    const lessonRows = d.lessons.map(l => '<article class="student-detail-item"><div class="student-editable"><strong class="student-inline-value">Урок ' + esc(l.lesson_number) + '</strong><button type="button" class="student-edit-icon" data-lesson-field="lesson_number" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить номер урока" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">' + esc(l.title || "Без названия") + '</span><button type="button" class="student-edit-icon" data-lesson-field="title" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить тему урока" title="Изменить">✎</button></div><div class="admin-hint">' + esc(l.course) + '</div><div class="student-editable"><span class="student-inline-value">' + (l.lesson_url ? '<a href="' + esc(l.lesson_url) + '" target="_blank" rel="noopener">Презентация</a>' : '<span class="admin-hint">Презентация не добавлена</span>') + '</span><button type="button" class="student-edit-icon" data-lesson-field="lesson_url" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить ссылку на презентацию" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">' + (l.homework_url ? '<a href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '<span class="admin-hint">Домашнее задание не прикреплено</span>') + '</span><button type="button" class="student-edit-icon" data-lesson-field="homework_url" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить ссылку на домашнее задание" title="Изменить">✎</button></div></article>').join("");
+    const lessonRows = d.lessons.map(l => '<article class="student-detail-item"><div class="student-editable"><strong class="student-inline-value">Урок ' + esc(l.lesson_number) + '</strong><button type="button" class="student-edit-icon" data-lesson-field="lesson_number" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить номер урока" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">' + esc(l.title || "Без названия") + '</span><button type="button" class="student-edit-icon" data-lesson-field="title" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить тему урока" title="Изменить">✎</button></div><div class="admin-hint">' + esc(l.course) + '</div><div class="student-editable"><span class="student-inline-value">' + (l.lesson_url ? '<a class="student-resource-button" href="' + esc(l.lesson_url) + '" target="_blank" rel="noopener">Презентация</a>' : '<span class="admin-hint">Презентация не добавлена</span>') + '</span><button type="button" class="student-edit-icon" data-lesson-field="lesson_url" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить ссылку на презентацию" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">' + (l.homework_url ? '<a class="student-resource-button" href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '<span class="admin-hint">Домашнее задание не прикреплено</span>') + '</span><button type="button" class="student-edit-icon" data-lesson-field="homework_url" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить ссылку на домашнее задание" title="Изменить">✎</button></div></article>').join("");
     const homeworkRows = d.homework.map(h => {
       const lessonOptions = d.lessons.filter(l => l.course === h.course).map(l => '<option value="' + esc(l.id) + '"' + (String(h.accepted_lesson_id || '') === String(l.id) ? ' selected' : '') + '>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</option>').join("");
       const association = h.status === "Проверено" ? '<div class="toolbar"><select data-homework-lesson="' + esc(h.id) + '"><option value="">Не прикреплять к уроку</option>' + lessonOptions + '</select><button type="button" data-save-homework-lesson="' + esc(h.id) + '">Сохранить привязку</button></div>' : '<small class="admin-hint">Привязать к уроку можно после принятия работы.</small>';
@@ -530,12 +529,21 @@ async function teacherOpenStudentCard(studentId) {
     document.getElementById("student-back").addEventListener("click", () => loadTab());
     const inlineEdit = (button, currentValue, type, save) => {
       const wrapper = button.closest(".student-editable");
-      if (!wrapper || wrapper.querySelector("form")) return;
-      const original = wrapper.innerHTML;
-      wrapper.innerHTML = '<form class="student-inline-form"><input class="student-inline-input" type="' + type + '" value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="submit" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button></form>';
-      const form = wrapper.querySelector("form"), input = form.querySelector("input");
+      const valueElement = wrapper?.querySelector(".student-inline-value");
+      if (!wrapper || !valueElement || wrapper.querySelector("form")) return;
+      valueElement.hidden = true;
+      button.hidden = true;
+      const form = document.createElement("form");
+      form.className = "student-inline-form";
+      form.innerHTML = '<input class="student-inline-input" type="' + type + '" value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="submit" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button>';
+      wrapper.appendChild(form);
+      const input = form.querySelector("input");
       input.focus(); input.select?.();
-      form.querySelector(".student-inline-cancel").addEventListener("click", () => teacherOpenStudentCard(studentId));
+      form.querySelector(".student-inline-cancel").addEventListener("click", () => {
+        form.remove();
+        valueElement.hidden = false;
+        button.hidden = false;
+      });
       form.addEventListener("submit", async event => {
         event.preventDefault();
         const submit = form.querySelector('[type="submit"]'); submit.disabled = true; submit.textContent = "Сохраняем…";
@@ -663,7 +671,19 @@ async function teacherOpenStudentCard(studentId) {
     .student-row-stat{display:grid;gap:4px;min-width:75px}.student-row-stat b{font-size:14px}
     .student-row-arrow{font-size:25px;color:#8aa2b8}
     .student-card-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}
+    #content button:not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):not(.danger){position:relative;overflow:hidden;background:linear-gradient(135deg,#176fe5 0%,#399be9 42%,#8b8ce8 100%);color:#fff;border:1px solid #ffffff80;box-shadow:inset 0 1px 0 #ffffff66,0 5px 15px #2469a326}
+    #content button:not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):not(.danger)::after{content:"";position:absolute;inset:-50% auto -50% -60%;width:34%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,#ffffffa8,transparent);transition:left .65s ease;pointer-events:none}
+    #content button:not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):not(.danger):hover::after{left:130%}
+    #content button:not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):not(.danger):hover{transform:translateY(-1px)}
     .student-editable{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+    .student-detail-item .student-editable{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;justify-content:start;gap:8px;margin:5px 0}
+    .student-detail-item .student-edit-icon{grid-column:1;grid-row:1}
+    .student-detail-item .student-inline-value{grid-column:2;grid-row:1;min-width:0;overflow-wrap:anywhere}
+    .student-inline-form{flex:1 1 100%;order:3}
+    .student-resource-button{position:relative;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:7px 13px;border:1px solid rgba(255,255,255,.82);border-radius:10px;background:linear-gradient(135deg,#d9f3ff 0%,#8bc9ff 38%,#b5a8ff 72%,#e7f7ff 100%);color:#164d83;font-weight:700;text-decoration:none;box-shadow:inset 0 1px 0 #ffffffd9,0 5px 14px #397bb326;overflow:hidden}
+    .student-resource-button::after{content:"";position:absolute;inset:-40% auto -40% -55%;width:35%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,#ffffffb8,transparent);transition:left .65s ease}
+    .student-resource-button:hover::after{left:130%}
+    .student-resource-button:hover{transform:translateY(-1px);color:#103f70}
     .student-name-line{gap:8px}.student-name-line h2{margin:0}
     .student-edit-icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;min-width:25px;padding:0;border:1px solid #dce8f5;border-radius:7px;background:#f7fbff;color:#557a9e;font-size:16px;line-height:1;box-shadow:none}
     .student-edit-icon:hover{background:#eaf4ff;color:#176fe5;transform:none}
@@ -680,7 +700,7 @@ async function teacherOpenStudentCard(studentId) {
     .student-subtle-link:hover{transform:none!important}
     .student-profile-head>img{width:104px;height:104px;object-fit:cover;border-radius:50%;background:#e8f0f8;flex:none}
     .student-profile-head h2{margin:0 0 7px}.student-profile-head p{margin:5px 0;color:#627d95}
-    .student-detail-section{background:#fff;border:1px solid #e1edf9;border-radius:18px;padding:20px;margin:14px 0}
+    .student-detail-section{background:linear-gradient(145deg,#ffffff 0%,#f8fbff 62%,#f0f7ff 100%);border:1px solid #dceafa;border-radius:18px;padding:20px;margin:14px 0;box-shadow:0 10px 28px #285b8810}
     .student-detail-section h3{margin:0 0 14px}
     .student-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
     .student-section-heading h3{margin:0 0 5px}
