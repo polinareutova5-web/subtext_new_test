@@ -88,13 +88,8 @@ window.loadTab = async function () {
 
   if (activeTab === "schedule") {
     const root = document.getElementById("content");
-    const toolbar = document.createElement("div");
-    toolbar.className = "toolbar";
-    toolbar.style.marginBottom = "16px";
-    toolbar.innerHTML = '<button id="add-individual-slot">+ Расписание на день</button><button id="add-group-slot">+ Групповое занятие</button>';
-    root.prepend(toolbar);
-    document.getElementById("add-individual-slot").addEventListener("click", () => teacherAddSlot(false));
-    document.getElementById("add-group-slot").addEventListener("click", () => teacherAddSlot(true));
+    try { await teacherRenderScheduleCalendar(root); }
+    catch (error) { const note=document.createElement("p"); note.className="error"; note.textContent="Не удалось загрузить календарь: "+error.message; root.prepend(note); }
   }
 
   if (activeTab === "students") {
@@ -128,6 +123,71 @@ window.teacherEditProgress = async function (student) {
     await api("teacher_update_progress", {course: course(), studentProfileId: student.id, progress: Number(progress), level, schoolRank, schoolTopText});
     await loadTab();
   } catch (e) { alert(e.message); }
+};
+
+window.teacherBadgeHtml = function(key, title, number = "") {
+  const files = { first_lesson:"first-lesson.svg", trial_lesson:"trial-lesson.svg", level_up:"level-up.svg" };
+  const file = files[key] || "milestone.svg";
+  return '<span class="student-medal" title="' + esc(title) + '"><img src="badges/' + file + '" alt="' + esc(title) + '">' +
+    (number ? '<b>' + esc(number) + '</b>' : '') + '</span>';
+};
+window.teacherBuildBadgeStrip = function(count, badges = []) {
+  let html = Number(count) >= 1 ? teacherBadgeHtml("first_lesson", "Первый урок") : "";
+  for (let n=10; n<=Number(count); n+=10) html += teacherBadgeHtml("lessons_"+n, n+" уроков", n);
+  (badges || []).forEach(b => html += teacherBadgeHtml(b.badge_key || b.key, b.title || "Достижение"));
+  return html || '<span class="admin-hint">Пока нет медалей</span>';
+};
+
+window.teacherRenderScheduleCalendar = async function(root) {
+  const data = await api("teacher_get_schedule", {course:course()});
+  const individual = data.individual || [], groups = data.groups || [];
+  const pad=n=>String(n).padStart(2,"0");
+  const keyOf=(raw,fallback)=>{
+    const value=String(raw||"").trim();
+    let m=value.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m)return value;
+    m=value.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/); if(m)return m[3]+"-"+pad(m[2])+"-"+pad(m[1]);
+    const dt=fallback?new Date(String(fallback).replace(" ","T")+"Z"):new Date(value);
+    if(Number.isNaN(dt.getTime()))return "";
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(dt);
+    const get=t=>parts.find(p=>p.type===t)?.value||"";
+    return get("year")+"-"+get("month")+"-"+get("day");
+  };
+  const today=new Date(), toKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  let selectedDate=toKey(today), month=new Date(today.getFullYear(),today.getMonth(),1);
+  const titleDate=key=>{const [y,m,d]=key.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});};
+  const daySlots=key=>individual.filter(s=>keyOf(s.legacy_date_text,s.starts_at)===key);
+  const dayGroups=key=>groups.filter(s=>keyOf(s.legacy_date_text,s.starts_at)===key);
+  if(!document.getElementById("schedule-calendar-styles")){
+    const css=document.createElement("style");css.id="schedule-calendar-styles";
+    css.textContent=".schedule-calendar{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.9fr);gap:18px;margin:0 0 24px;padding:18px;border:1px solid #e5e9ed;border-radius:18px;background:#fff;box-shadow:0 8px 24px #26384a0a}.schedule-calendar h3{margin:0 0 12px;color:#29445b}.schedule-month{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.schedule-month strong{text-transform:capitalize;font-size:18px}.schedule-month button,.schedule-day{background:#f3f6f8;color:#31495e;border:1px solid #e1e7ec}.schedule-week,.schedule-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.schedule-week span{text-align:center;color:#718293;font-size:12px;padding:6px 0}.schedule-day{position:relative;min-height:54px;border-radius:10px;padding:7px 4px;font-weight:600}.schedule-day.outside{opacity:.35}.schedule-day.selected{background:#e8f1f7;border-color:#7896ac;color:#183d58;box-shadow:inset 0 0 0 1px #7896ac}.schedule-day.has-slots:after{content:'';position:absolute;bottom:5px;left:50%;width:6px;height:6px;border-radius:50%;background:#c59b4b;transform:translateX(-50%)}.schedule-side{border-left:1px solid #edf0f2;padding-left:18px}.schedule-slots-list{display:grid;gap:7px;margin:10px 0 16px}.schedule-slot-chip{padding:9px 11px;border:1px solid #e5ebef;border-radius:10px;background:#fafcfd;color:#304b60;font-size:13px}.schedule-slot-chip strong{display:inline-block;min-width:52px;color:#1d3e56}.schedule-form{display:grid;gap:9px}.schedule-time-row{display:flex;gap:8px;align-items:center}.schedule-time-row input{flex:1}.schedule-time-row button{background:#f7eeee;color:#9c4250;padding:8px 11px}.schedule-form button[type=submit],.schedule-copy button,.schedule-group-button{background:#345e7a;color:#fff}.schedule-copy{border-top:1px solid #edf0f2;margin-top:16px;padding-top:14px}.schedule-copy textarea{min-height:65px}.schedule-calendar .admin-hint{color:#607386}@media(max-width:760px){.schedule-calendar{grid-template-columns:1fr}.schedule-side{border-left:0;border-top:1px solid #edf0f2;padding:16px 0 0}.schedule-day{min-height:44px}}";
+    document.head.appendChild(css);
+  }
+  const shell=document.createElement("section");shell.className="schedule-calendar";
+  const week=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+  const render=()=>{
+    const first=new Date(month.getFullYear(),month.getMonth(),1), offset=(first.getDay()+6)%7;
+    let cells="";
+    for(let i=0;i<42;i++){const date=new Date(month.getFullYear(),month.getMonth(),i-offset+1),key=toKey(date),outside=date.getMonth()!==month.getMonth(),has=daySlots(key).length+dayGroups(key).length>0;
+      cells+='<button type="button" class="schedule-day'+(outside?' outside':'')+(key===selectedDate?' selected':'')+(has?' has-slots':'')+'" data-calendar-date="'+key+'">'+date.getDate()+'</button>';}
+    const slots=daySlots(selectedDate),dayGroup=dayGroups(selectedDate);
+    const slotHtml=slots.map(s=>'<div class="schedule-slot-chip"><strong>'+esc(s.legacy_time_text||"—")+'</strong>'+esc(s.status==="available"?"Свободно":s.status==="booked"?"Занято":"Недоступно")+(s.display_name?" · "+esc(s.display_name):"")+'</div>').join("");
+    const groupHtml=dayGroup.map(g=>'<div class="schedule-slot-chip"><strong>'+esc(g.legacy_time_text||"—")+'</strong>'+esc(g.title||"Групповое занятие")+' · '+esc(g.bookings||g.legacy_booked_count||0)+'/'+esc(g.capacity)+'</div>').join("");
+    shell.innerHTML='<div><div class="schedule-month"><button type="button" id="schedule-prev">‹</button><strong>'+month.toLocaleDateString("ru-RU",{month:"long",year:"numeric"})+'</strong><button type="button" id="schedule-next">›</button></div><div class="schedule-week">'+week.map(x=>'<span>'+x+'</span>').join("")+'</div><div class="schedule-days">'+cells+'</div><p class="admin-hint">Точки под датами обозначают дни, на которые уже добавлены слоты.</p></div>'+
+      '<div class="schedule-side"><h3>'+titleDate(selectedDate)+'</h3><div class="schedule-slots-list">'+(slotHtml+groupHtml||'<p class="admin-hint">На этот день пока нет слотов.</p>')+'</div>'+
+      '<h3>Добавить индивидуальные слоты</h3><form id="calendar-slot-form" class="schedule-form"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" readonly><div id="calendar-times"></div><button type="button" id="calendar-add-time">＋ Добавить время</button><button type="submit">Сохранить слоты</button></form>'+
+      '<div class="schedule-copy"><h3>Копировать расписание</h3><form id="calendar-copy-form" class="schedule-form"><label>Скопировать слоты с '+selectedDate+'</label><input type="hidden" name="sourceDate" value="'+selectedDate+'"><label>Даты назначения (каждая с новой строки)</label><textarea name="targetDates" placeholder="2027-01-05&#10;2027-01-07" required></textarea><button type="submit">Копировать на выбранные даты</button></form></div>'+
+      '<div class="schedule-copy"><h3>Групповое занятие</h3><button type="button" class="schedule-group-button" id="calendar-add-group">＋ Добавить групповое занятие</button></div></div>';
+    shell.querySelectorAll("[data-calendar-date]").forEach(b=>b.addEventListener("click",()=>{selectedDate=b.dataset.calendarDate;render();}));
+    shell.querySelector("#schedule-prev").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);render();};
+    shell.querySelector("#schedule-next").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);render();};
+    const rows=shell.querySelector("#calendar-times");
+    const addTime=(value="10:00")=>{const row=document.createElement("div");row.className="schedule-time-row";row.innerHTML='<input type="time" step="900" value="'+value+'" required><button type="button" aria-label="Убрать время">Убрать</button>';row.querySelector("button").onclick=()=>row.remove();rows.appendChild(row);};
+    addTime("10:00");addTime("11:00");shell.querySelector("#calendar-add-time").onclick=()=>addTime();
+    shell.querySelector("#calendar-slot-form").onsubmit=async e=>{e.preventDefault();const times=[...rows.querySelectorAll('input[type="time"]')].map(x=>x.value).filter(Boolean);if(!times.length){alert("Добавьте хотя бы одно время.");return;}try{const result=await api("teacher_save_individual_slots",{course:course(),date:selectedDate,times});alert("Создано слотов: "+result.created.length+". Уже существовало: "+result.skipped.length+".");await loadTab();}catch(err){alert(err.message);}};
+    shell.querySelector("#calendar-copy-form").onsubmit=async e=>{e.preventDefault();const dates=e.currentTarget.elements.targetDates.value.split(String.fromCharCode(10)).flatMap(x=>x.split(",")).map(x=>x.trim()).filter(Boolean);try{const result=await api("teacher_copy_individual_day",{course:course(),sourceDate:selectedDate,targetDates:dates});alert("Скопировано: "+result.created+". Уже существовало: "+result.skipped+".");await loadTab();}catch(err){alert(err.message);}};
+    shell.querySelector("#calendar-add-group").onclick=async()=>{const time=prompt("Время группового занятия (ЧЧ:ММ):","10:00");if(!time)return;const title=prompt("Название группового занятия:");if(!title)return;const capacity=prompt("Количество мест:","2");if(capacity===null)return;try{await api("teacher_save_group_slot",{course:course(),date:selectedDate,time,title,capacity:Number(capacity)});await loadTab();}catch(err){alert(err.message);}};
+  };
+  render();root.prepend(shell);
 };
 
 window.teacherAddSlot = async function (isGroup) {
@@ -246,7 +306,7 @@ window.teacherRenderStudentManagement = async function () {
     ).join("");
     const rows = data.students.map(s => {
       const chosen = String(s.course_codes || "").split(",").filter(Boolean);
-      return '<article class="admin-list-item">' +
+      return '<article class="admin-list-item student-overview-card">' +
         '<div class="welcome"><div><strong>' + esc(s.display_name) + '</strong> <span class="status">ID: ' + esc(s.legacy_id) + '</span>' +
         '<div class="admin-hint">' + esc(s.courses || "Предметы не назначены") + ' · Монеты: ' + esc(s.coins ?? 0) + ' · Осталось уроков: ' + esc(s.lessons_remaining ?? "не указано") + (Number(s.is_active) ? "" : " · архивирован") + '</div></div>' +
         '<div class="toolbar"><button type="button" data-edit-student="' + esc(s.id) + '">Изменить</button>' +
@@ -515,7 +575,7 @@ async function teacherOpenStudentCard(studentId) {
     }).join("");
     const bookingRows = d.bookings.map(b => '<article class="student-detail-item"><strong>' + esc(b.display_date_text || b.starts_at) + ' · ' + esc(b.display_time_text || "") + '</strong><div class="admin-hint">' + esc(b.course) + ' · ' + esc(b.status === "cancelled" ? "Отменено" : b.status === "missed" ? "Пропущено" : new Date(b.starts_at).getTime() < Date.now() ? "Состоялось" : "Предстоит") + '</div></article>').join("");
     root.innerHTML = '<div class="student-card-toolbar"><button type="button" id="student-back">← Все ученики</button><button type="button" class="danger" id="student-reset-password">Сбросить пароль</button></div>' +
-      '<section class="student-profile-head"><div class="student-avatar-editor"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><label class="student-avatar-pencil" for="student-avatar-file" aria-label="Изменить аватар" title="Изменить аватар">✎</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></div><div><div class="student-editable student-name-line"><h2 class="student-inline-value">' + esc(s.display_name) + '</h2><button type="button" class="student-edit-icon" data-student-field="displayName" aria-label="Изменить имя" title="Изменить">✎</button></div><p class="student-editable"><span class="student-inline-value">ID / логин: <b>' + esc(s.legacy_id) + '</b></span><button type="button" class="student-edit-icon" data-student-field="legacyId" aria-label="Изменить логин" title="Изменить">✎</button><span> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</span></p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="student-avatar-actions"><button type="button" class="student-subtle-link" id="student-avatar-reset">Вернуть стандартную аватарку</button><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div><div class="student-badges-admin"><strong>Достижения</strong><span class="admin-hint">Добавлено уроков: ' + esc(d.lesson_count || 0) + '</span><div class="student-badge-controls"><label><input type="checkbox" data-student-badge="trial_lesson"' + (d.badges.some(b=>b.badge_key==='trial_lesson')?' checked':'') + '> 🌟 Пробный урок</label><label><input type="checkbox" data-student-badge="level_up"' + (d.badges.some(b=>b.badge_key==='level_up')?' checked':'') + '> 🏆 Повышение уровня</label></div><div class="student-badge-strip">' + (d.lesson_count>=1?'<span title="Первый урок">🌱</span>':'') + Array.from({length:Math.floor((d.lesson_count||0)/10)},(_,i)=>'<span title="'+((i+1)*10)+' уроков">🏅</span>').join('') + (d.badges||[]).map(b=>'<span title="'+esc(b.title)+'">'+esc(b.icon)+'</span>').join('') + '</div></div></div></section>' +
+      '<section class="student-profile-head"><div class="student-avatar-editor"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><label class="student-avatar-pencil" for="student-avatar-file" aria-label="Изменить аватар" title="Изменить аватар">✎</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></div><div><div class="student-editable student-name-line"><h2 class="student-inline-value">' + esc(s.display_name) + '</h2><button type="button" class="student-edit-icon" data-student-field="displayName" aria-label="Изменить имя" title="Изменить">✎</button></div><p class="student-editable"><span class="student-inline-value">ID / логин: <b>' + esc(s.legacy_id) + '</b></span><button type="button" class="student-edit-icon" data-student-field="legacyId" aria-label="Изменить логин" title="Изменить">✎</button><span> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</span></p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="student-avatar-actions"><button type="button" class="student-subtle-link" id="student-avatar-reset">Вернуть стандартную аватарку</button><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div><div class="student-badges-admin"><strong>Достижения</strong><span class="admin-hint">Добавлено уроков: ' + esc(d.lesson_count || 0) + '</span><div class="student-badge-controls"><label><input type="checkbox" data-student-badge="trial_lesson"' + (d.badges.some(b=>b.badge_key==='trial_lesson')?' checked':'') + '> Пробный урок</label><label><input type="checkbox" data-student-badge="level_up"' + (d.badges.some(b=>b.badge_key==='level_up')?' checked':'') + '> Повышение уровня</label></div><div class="student-badge-strip">' + teacherBuildBadgeStrip(d.lesson_count || 0,d.badges || []) + '</div></div></div></section>' +
       '<section class="student-detail-section"><h3>Личная информация и показатели</h3><div class="student-detail-stats">' +
       '<article class="student-detail-stat"><small>Монеты</small><div class="student-editable"><strong class="student-inline-value">' + esc(s.coins) + '</strong><button type="button" class="student-edit-icon" data-student-field="coins" aria-label="Изменить количество монет" title="Изменить">✎</button></div></article>' +
       '<article class="student-detail-stat"><small>Осталось уроков</small><div class="student-editable"><strong class="student-inline-value">' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" class="student-edit-icon" data-student-field="lessonsRemaining" aria-label="Изменить количество уроков" title="Изменить">✎</button></div></article>' + '<article class="student-detail-stat"><small>Ссылка на урок</small><div class="student-editable"><span class="student-inline-value">' + (personalLessonLink ? '<a href="' + esc(personalLessonLink) + '" target="_blank" rel="noopener">Открыть ссылку</a>' : '<span class="admin-hint">Не назначена</span>') + '</span><button type="button" class="student-edit-icon" data-student-field="lessonLink" aria-label="Изменить ссылку" title="Изменить">✎</button></div></article>' + progressCards + '</div></section>' +
