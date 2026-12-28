@@ -414,6 +414,19 @@ function teacherApi(string $action,array $input): never {
         jsonResponse(['success'=>true,'teacher'=>['name'=>$teacher['display_name'],'role'=>$teacher['role'],'accountType'=>$teacher['account_type']],'courses'=>$courses,'counts'=>$counts]);
     }
 
+    if($action==='teacher_admin_assign_lesson'){
+        $studentId=trim((string)($input['studentId']??''));$lessonId=trim((string)($input['lessonId']??''));
+        if($studentId===''||$lessonId==='')jsonResponse(['success'=>false,'error'=>'Выберите ученика и урок.'],400);
+        $q=db()->prepare('SELECT l.id,l.course_id FROM lessons l JOIN student_courses sc ON sc.course_id=l.course_id AND sc.student_id=? AND sc.status="active" WHERE l.id=? LIMIT 1');
+        $q->execute([$studentId,$lessonId]);$lesson=$q->fetch();
+        if(!$lesson)jsonResponse(['success'=>false,'error'=>'Урок не найден для предметов этого ученика.'],404);
+        $q=db()->prepare('SELECT COUNT(*) FROM lesson_assignments WHERE lesson_id=?');$q->execute([$lessonId]);
+        if((int)$q->fetchColumn()===0)jsonResponse(['success'=>true,'alreadyGlobal'=>true]);
+        db()->prepare('INSERT IGNORE INTO lesson_assignments(lesson_id,student_id) VALUES(?,?)')->execute([$lessonId,$studentId]);
+        audit((string)$teacher['account_id'],'teacher.lesson_assigned','lesson',$lessonId,['student_id'=>$studentId]);
+        jsonResponse(['success'=>true,'alreadyGlobal'=>false]);
+    }
+
     if($action==='teacher_get_students'){
         if(!$courseIds)jsonResponse(['success'=>true,'students'=>[]]);
         $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.coins,s.lessons_remaining,c.code AS course,
