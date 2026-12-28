@@ -137,6 +137,13 @@ function cabinetPayload(array $student, array $enrollments): array {
             }
         }
 
+        $q=$pdo->prepare('SELECT h.id,h.accepted_lesson_id,h.file_name,h.status FROM homework_submissions h WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status="Проверено" AND h.accepted_lesson_id IS NOT NULL ORDER BY h.reviewed_at DESC');
+        $q->execute(array_merge([$student['student_id']],$courseIds));
+        $acceptedHomework=[];
+        foreach($q->fetchAll() as $hw){$acceptedHomework[$hw['accepted_lesson_id']][]=['id'=>$hw['id'],'fileName'=>$hw['file_name'],'url'=>'../api/student-homework-file.php?id='.rawurlencode($hw['id'])];}
+        foreach($lessons as &$lesson){$lesson['completedHomework']=$acceptedHomework[$lesson['id']]??[];}
+        unset($lesson);
+
         $q=$pdo->prepare('SELECT m.* FROM materials m WHERE '.$filter.' ORDER BY m.sort_order,m.id');$q->execute($filterArgs);
         foreach($q->fetchAll() as $m){$course='';foreach($enrollments as $e)if($e['course_id']===$m['course_id']){$course=$e['course_code'];break;}$materials[]=['id'=>$m['id'],'title'=>$m['title'],'link'=>$m['url'],'sort'=>$m['category'] ?? '', 'course'=>$course];}
 
@@ -230,9 +237,9 @@ function runAction(string $action, array $input, array $student, array $enrollme
     }
     if($action==='get_homework_history') {
         if(!$courseIds)jsonResponse(['success'=>true,'homework'=>[]]);
-        $q=$pdo->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.teacher_feedback,h.submitted_at,c.code AS course
+        $q=$pdo->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.teacher_feedback,h.submitted_at,h.accepted_lesson_id,c.code AS course
             FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
-            WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).')
+            WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status<>"Удалено"
             ORDER BY h.submitted_at DESC LIMIT 50');
         $q->execute(array_merge([$studentId],$courseIds));
         jsonResponse(['success'=>true,'homework'=>$q->fetchAll()]);
