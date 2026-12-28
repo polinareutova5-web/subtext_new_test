@@ -594,16 +594,42 @@ function parseScheduleText(scheduleText = "", fallbackCourse = "") {
     .filter(Boolean);
 }
 
+function parseScheduleWallTime(dateValue, timeValue, fallbackValue) {
+  const dateText = String(dateValue || "").trim();
+  const timeText = String(timeValue || "").trim();
+  let year, month, day, hour = 0, minute = 0;
+  let match = dateText.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (match) {
+    [, year, month, day] = match;
+  } else {
+    match = dateText.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+    if (match) { day = match[1]; month = match[2]; year = match[3]; }
+  }
+  const timeMatch = timeText.match(/^(\d{1,2})[:.](\d{2})(?::\d{2})?$/);
+  if (timeMatch) { hour = Number(timeMatch[1]); minute = Number(timeMatch[2]); }
+  if (year && month && day) {
+    const result = new Date(Number(year), Number(month) - 1, Number(day), hour, minute, 0, 0);
+    if (result.getFullYear() === Number(year) && result.getMonth() === Number(month) - 1 && result.getDate() === Number(day)) return result;
+  }
+  // Compatibility fallback for records without display fields: interpret the SQL datetime
+  // components literally instead of letting the browser apply its own timezone.
+  const raw = String(fallbackValue || dateText || "").trim();
+  const sqlMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (sqlMatch) return new Date(Number(sqlMatch[1]), Number(sqlMatch[2]) - 1, Number(sqlMatch[3]), Number(sqlMatch[4]), Number(sqlMatch[5]));
+  const parsed = new Date(raw);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function collectScheduleItems({ courseFilter = false } = {}) {
   const user = cabinetData?.user || {};
   const courses = Array.isArray(user.courses) ? user.courses : [];
 
-  // PHP API supplies normalized schedule rows; prefer them over the
-  // legacy free-form schedule string while preserving the existing calendar UI.
+  // API display date/time are wall-clock values in the school's timezone.
+  // Build a local Date from those exact values; do not parse UTC starts_at first.
   const structuredSchedule = Array.isArray(cabinetData?.schedule)
     ? cabinetData.schedule.map((entry, index) => {
-        const startDate = new Date(entry.starts_at || entry.date || entry.startDate || "");
-        if (isNaN(startDate.getTime())) return null;
+        const startDate = parseScheduleWallTime(entry.date, entry.time, entry.starts_at);
+        if (!startDate) return null;
         const course = normalizeCourseName(entry.course || "");
         const subject = course ? getCourseLabel(course) : String(entry.title || "Урок");
         return {
@@ -798,7 +824,6 @@ function showSection(sectionId) {
   const el = document.getElementById(sectionId);
   if (el) el.classList.remove("hidden");
   if (sectionId === "schedule") loadSlots();
-  if (sectionId === "submission") loadHomeworkHistory();
 }
 
 function confirmBuy(itemId, name, price) {
@@ -1113,7 +1138,7 @@ window.setMaterialsSortFilter = setMaterialsSortFilter;
 (function addProfileBadgeStyles(){
   if(document.getElementById("profile-badge-styles")) return;
   const style=document.createElement("style");style.id="profile-badge-styles";
-  style.textContent=`.profile-badges{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;max-width:290px;margin:12px auto 0}.profile-medal{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:19px;background:linear-gradient(145deg,#fff,#e4efff);border:1px solid #ffffff;box-shadow:0 4px 12px rgba(27,91,157,.18)}.profile-badges-empty{font-size:11px;color:#71849a}`;
+  style.textContent=`.profile-badges{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;max-width:290px;margin:12px auto 0}.profile-medal{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:19px;background:linear-gradient(145deg,#fff,#e4efff);border:1px solid #ffffff;box-shadow:0 4px 12px rgba(27,91,157,.18)}.profile-badges-empty{font-size:11px;color:#71849a}.homework-inline-details{margin:12px auto 0;padding:12px;border:1px solid rgba(47,141,242,.16);border-radius:14px;background:rgba(239,247,255,.82);text-align:left;max-width:100%}.homework-inline-item+.homework-inline-item{border-top:1px solid rgba(47,141,242,.14);margin-top:10px;padding-top:10px}.homework-inline-item p{margin:7px 0;overflow-wrap:anywhere}.homework-inline-item small{display:block;color:#71849a;margin-top:5px}.homework-inline-feedback{color:#315d88}`;
   document.head.appendChild(style);
 })();
 function renderMaterialCard(material) {
@@ -1122,6 +1147,15 @@ function renderMaterialCard(material) {
     <a href="${escapeAttr(material.link)}" target="_blank" rel="noopener" class="lesson-btn">Открыть</a>
   </div>`;
 }
+
+function toggleCompletedHomework(detailsId, button) {
+  const panel = document.getElementById(detailsId);
+  if (!panel) return;
+  const opening = panel.hidden;
+  panel.hidden = !opening;
+  if (button) button.setAttribute("aria-expanded", opening ? "true" : "false");
+}
+window.toggleCompletedHomework = toggleCompletedHomework;
 
 function renderCourseData() {
   const badgeBox = document.getElementById("profile-badges");
@@ -1141,15 +1175,27 @@ function renderCourseData() {
      ? list.map(l => {
           const materialLink = String(l.link || "").trim();
           const homeworkLink = getLessonHomeworkLink(l);
+          const completed = Array.isArray(l.completedHomework) ? l.completedHomework : [];
+          const detailsId = "completed-homework-" + String(l.id || l.num).replace(/[^a-zA-Z0-9_-]/g, "");
+          const completedDetails = completed.map(hw => `
+            <article class="homework-inline-item">
+              <strong>${escapeHtml(hw.fileName || "Отправленный файл")}</strong>
+              ${hw.url ? `<p><a href="${escapeAttr(hw.url)}" target="_blank" rel="noopener">Открыть файл</a></p>` : ""}
+              ${hw.submittedAt ? `<small>Отправлено: ${escapeHtml(hw.submittedAt)}</small>` : ""}
+              ${hw.comment ? `<p><strong>Комментарий ученика:</strong> ${escapeHtml(hw.comment)}</p>` : ""}
+              ${hw.teacherFeedback ? `<p class="homework-inline-feedback"><strong>Комментарий преподавателя:</strong> ${escapeHtml(hw.teacherFeedback)}</p>` : `<p class="homework-inline-feedback muted">Комментарий преподавателя пока не добавлен.</p>`}
+              <small class="muted">Статус: ${escapeHtml(hw.status || "На проверке")}</small>
+            </article>`).join("");
           const actions = [
             materialLink ? `<a href="${escapeAttr(materialLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">Материалы</a>` : "",
             homeworkLink ? `<a href="${escapeAttr(homeworkLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">ДЗ</a>` : "",
-            ...(l.completedHomework || []).map(hw => `<a href="${escapeAttr(hw.url)}" class="lesson-btn lesson-action-btn" target="_blank" rel="noopener">Выполненное домашнее задание</a>`),
+            completed.length ? `<button type="button" class="lesson-btn lesson-action-btn completed-homework-toggle" aria-expanded="false" aria-controls="${escapeAttr(detailsId)}" onclick="toggleCompletedHomework('${escapeAttr(detailsId)}', this)">Сделанное ДЗ</button>` : "",
           ].filter(Boolean).join("");
 
           return `<div class="lesson-card">
           <strong>Урок ${escapeHtml(l.num)}</strong>
           <div class="lesson-actions">${actions || '<span style="opacity:.6">Ссылки пока не добавлены</span>'}</div>
+          ${completed.length ? `<div id="${escapeAttr(detailsId)}" class="homework-inline-details" hidden>${completedDetails}</div>` : ""}
         </div>`;
         }).join("")
       : "<p>Нет доступных уроков.</p>";
