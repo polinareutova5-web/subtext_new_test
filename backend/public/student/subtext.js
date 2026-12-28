@@ -46,7 +46,7 @@ async function authorizedFetch(url, options = {}) {
     if (csrf) headers.set("X-CSRF-Token", csrf);
   }
   const response = await fetch(url, { ...options, headers, credentials: "same-origin" });
-  if (response.status === 401 || response.status === 403) {
+  if (response.status === 401) {
     sessionStorage.removeItem("subtext_legacy_id");
     sessionStorage.removeItem("subtext_student_id");
     window.location.replace("index.html");
