@@ -902,8 +902,10 @@ async function loadData() {
 async function loadCabinet() {
   try {
     const res = await authorizedFetch(buildUrl({ userId }));
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    let data;
+    try { data = await res.json(); }
+    catch (_) { throw new Error("Сервер вернул некорректный ответ (HTTP " + res.status + ")."); }
+    if (!res.ok) throw new Error(data.error || ("Ошибка сервера HTTP " + res.status));
     if (!data.success) throw new Error(data.error || "Ошибка загрузки кабинета");
 
     cabinetData = data;
