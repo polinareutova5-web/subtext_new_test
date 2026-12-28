@@ -648,7 +648,7 @@ function getNextLesson() {
   // Один и тот же глобальный массив расписания используется независимо
   // от выбранной вкладки предмета.
   return collectScheduleItems({ courseFilter: false })
-    .filter(item => item.startDate instanceof Date && item.startDate.getTime() >= now.getTime())
+    .filter(item => item.startDate instanceof Date && item.startDate.getTime() >= now.getTime() && item.status !== "cancelled" && item.status !== "missed")
     .sort((a, b) => a.startDate.getTime() - b.startDate.getTime())[0] || null;
 }
 
