@@ -150,7 +150,7 @@ function teacherApi(string $action,array $input): never {
             if($reset){
                 db()->prepare('UPDATE student_profiles SET avatar_url=NULL WHERE id=?')->execute([$studentId]);
                 $old=(string)($targetStudent['avatar_url']??'');
-                if(str_starts_with($old,'/uploads/avatars/')){@unlink(dirname(__DIR__).'/public'.$old);}
+                if(str_starts_with($old,'/uploads/avatars/')){@unlink(dirname(__DIR__).'/public/uploads/avatars/'.basename($old));}
                 audit($actor,'teacher.student_avatar_reset','student',$studentId);
                 jsonResponse(['success'=>true,'avatarUrl'=>'']);
             }
