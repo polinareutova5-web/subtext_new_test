@@ -188,7 +188,7 @@ function cabinetPayload(array $student, array $enrollments): array {
     $badges=[];
     if($lessonCount>=1)$badges[]=['key'=>'first_lesson','title'=>'Первый урок','icon'=>'🌱'];
     for($milestone=10;$milestone<=$lessonCount;$milestone+=10)$badges[]=['key'=>'lessons_'.$milestone,'title'=>$milestone.' уроков','icon'=>'🏅'];
-    $manual=db()->prepare('SELECT badge_key AS key,title,icon FROM student_badges WHERE student_id=? ORDER BY awarded_at');
+    $manual=db()->prepare('SELECT badge_key,title,icon FROM student_badges WHERE student_id=? ORDER BY awarded_at');
     $manual->execute([$student['student_id']]);
     foreach($manual->fetchAll() as $badge)$badges[]=$badge;
     $notifications=notificationList($student,$enrollments);
