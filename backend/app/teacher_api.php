@@ -97,12 +97,85 @@ function teacherApi(string $action,array $input): never {
     // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
         $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
-            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password'];
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar'];
         $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
         if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
             jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
         }
         $actor=(string)$teacher['account_id'];
+        if($action==='teacher_admin_get_student_detail'){
+            $studentId=trim((string)($input['studentId']??''));
+            if($studentId==='')jsonResponse(['success'=>false,'error'=>'Не выбран ученик.'],400);
+            $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.avatar_url,s.is_active,s.coins,s.lessons_remaining,
+                a.login_normalized,a.is_active AS account_active
+                FROM student_profiles s LEFT JOIN auth_accounts a ON a.student_id=s.id AND a.account_type="student"
+                WHERE s.id=? LIMIT 1');$q->execute([$studentId]);$student=$q->fetch();
+            if(!$student)jsonResponse(['success'=>false,'error'=>'Ученик не найден.'],404);
+            $q=db()->prepare('SELECT c.id AS course_id,c.code,c.name,p.progress,p.level,p.school_rank,p.school_top_text
+                FROM student_courses sc JOIN course_catalog c ON c.id=sc.course_id
+                LEFT JOIN course_progress p ON p.student_id=sc.student_id AND p.course_id=sc.course_id
+                WHERE sc.student_id=? AND sc.status="active" ORDER BY c.sort_order,c.name');
+            $q->execute([$studentId]);$coursesForStudent=$q->fetchAll();
+            $courseIdsForStudent=array_column($coursesForStudent,'course_id');
+            $lessonsForStudent=[];$homeworkForStudent=[];$bookingsForStudent=[];
+            if($courseIdsForStudent){
+                $marks=placeholders(count($courseIdsForStudent));
+                $q=db()->prepare('SELECT l.id,l.course_id,l.lesson_number,l.title,l.lesson_url,l.homework_url,l.subject_label,c.code AS course,
+                    GROUP_CONCAT(DISTINCT la.student_id) AS assigned_student_ids
+                    FROM lessons l JOIN course_catalog c ON c.id=l.course_id
+                    LEFT JOIN lesson_assignments la ON la.lesson_id=l.id
+                    WHERE l.course_id IN ('.$marks.')
+                    GROUP BY l.id
+                    HAVING assigned_student_ids IS NULL OR assigned_student_ids="" OR FIND_IN_SET(?,assigned_student_ids)>0
+                    ORDER BY c.sort_order,l.lesson_number');
+                $q->execute([...$courseIdsForStudent,$studentId]);$lessonsForStudent=$q->fetchAll();
+                $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.submitted_at,h.teacher_feedback,c.code AS course
+                    FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
+                    WHERE h.student_id=? AND h.course_id IN ('.$marks.') ORDER BY h.submitted_at DESC LIMIT 100');
+                $q->execute(array_merge([$studentId],$courseIdsForStudent));$homeworkForStudent=$q->fetchAll();
+                $q=db()->prepare('SELECT se.id,se.starts_at,se.display_date_text,se.display_time_text,se.title,se.status,c.code AS course
+                    FROM schedule_entries se JOIN course_catalog c ON c.id=se.course_id
+                    WHERE se.student_id=? AND se.course_id IN ('.$marks.') ORDER BY se.starts_at DESC LIMIT 100');
+                $q->execute(array_merge([$studentId],$courseIdsForStudent));$bookingsForStudent=$q->fetchAll();
+            }
+            jsonResponse(['success'=>true,'student'=>$student,'courses'=>$coursesForStudent,'lessons'=>$lessonsForStudent,
+                'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent]);
+        }
+
+        if($action==='teacher_admin_update_student_avatar'){
+            $studentId=trim((string)($input['studentId']??''));
+            $reset=(bool)($input['reset']??false);
+            $q=db()->prepare('SELECT id,avatar_url FROM student_profiles WHERE id=? AND is_active=1');$q->execute([$studentId]);$targetStudent=$q->fetch();
+            if(!$targetStudent)jsonResponse(['success'=>false,'error'=>'Активный ученик не найден.'],404);
+            if($reset){
+                db()->prepare('UPDATE student_profiles SET avatar_url=NULL WHERE id=?')->execute([$studentId]);
+                $old=(string)($targetStudent['avatar_url']??'');
+                if(str_starts_with($old,'/uploads/avatars/')){@unlink(dirname(__DIR__).'/public'.$old);}
+                audit($actor,'teacher.student_avatar_reset','student',$studentId);
+                jsonResponse(['success'=>true,'avatarUrl'=>'']);
+            }
+            $data=(string)($input['image']??'');
+            if(!preg_match('#^data:image/(jpeg|png|webp);base64,#',$data,$match))jsonResponse(['success'=>false,'error'=>'Загрузите изображение JPG, PNG или WEBP.'],415);
+            $bytes=base64_decode(substr($data,strlen($match[0])),true);
+            if($bytes===false||strlen($bytes)===0)jsonResponse(['success'=>false,'error'=>'Не удалось прочитать изображение.'],400);
+            if(strlen($bytes)>1572864)jsonResponse(['success'=>false,'error'=>'Изображение должно быть не больше 1,5 МБ.'],413);
+            $info=@getimagesizefromstring($bytes);$mime=$info['mime']??'';
+            $extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+            if(!$info||!isset($extensions[$mime])||($mime!=='image/'.$match[1]&&!($match[1]==='jpeg'&&$mime==='image/jpeg')))jsonResponse(['success'=>false,'error'=>'Файл не является поддерживаемым изображением.'],415);
+            if(($info[0]??0)>4000||($info[1]??0)>4000)jsonResponse(['success'=>false,'error'=>'Слишком большое разрешение изображения.'],413);
+            $directory=dirname(__DIR__).'/public/uploads/avatars';
+            if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory))jsonResponse(['success'=>false,'error'=>'Не удалось создать папку для аватаров.'],500);
+            if(!is_file($directory.'/.htaccess'))@file_put_contents($directory.'/.htaccess',"Options -Indexes\\n<FilesMatch \\"\\.(php|phtml|phar)$\\">\\nRequire all denied\\n</FilesMatch>\\n");
+            $filename=bin2hex(random_bytes(16)).'.'.$extensions[$mime];$target=$directory.'/'.$filename;
+            if(file_put_contents($target,$bytes,LOCK_EX)===false)jsonResponse(['success'=>false,'error'=>'Не удалось сохранить изображение.'],500);
+            $avatarUrl='/uploads/avatars/'.$filename;
+            db()->prepare('UPDATE student_profiles SET avatar_url=? WHERE id=?')->execute([$avatarUrl,$studentId]);
+            $old=(string)($targetStudent['avatar_url']??'');
+            if(str_starts_with($old,'/uploads/avatars/')){@unlink($directory.'/'.basename($old));}
+            audit($actor,'teacher.student_avatar_updated','student',$studentId);
+            jsonResponse(['success'=>true,'avatarUrl'=>$avatarUrl]);
+        }
+
         if($action==='teacher_admin_get_overview'){
             $q=db()->prepare('SELECT id,code,name,sort_order FROM course_catalog WHERE is_active=1 ORDER BY sort_order,name');$q->execute();$adminCourses=$q->fetchAll();
             $q=db()->prepare('SELECT s.id,s.legacy_id,s.display_name,s.is_active,s.coins,s.lessons_remaining,
