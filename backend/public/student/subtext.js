@@ -889,20 +889,14 @@ function renderCourseTabs() {
 
 // ================= LOAD DATA =================
 async function loadData() {
-  const loadingEl = document.getElementById("loading");
-  try {
-    userId = sessionStorage.getItem("subtext_legacy_id") || "";
-    if (!userId) {
-      window.location.replace("index.html");
-      return;
-    }
-    await loadCabinet();
-  } catch (e) {
-    console.error(e);
-    setText("loading", "❌ Ошибка соединения");
-  } finally {
-    if (loadingEl) loadingEl.classList.add("hidden");
+  userId = sessionStorage.getItem("subtext_legacy_id") || "";
+  if (!userId) {
+    window.location.replace("index.html");
+    return;
   }
+  const loadingEl = document.getElementById("loading");
+  if (loadingEl) { loadingEl.classList.remove("hidden"); loadingEl.style.display = "block"; loadingEl.textContent = "Загружаем…"; }
+  await loadCabinet();
 }
 
 async function loadCabinet() {
@@ -956,9 +950,23 @@ if (lessonLinkEl) {
     renderCalendar();
     startNotificationsPolling();
   } catch (e) {
-    console.error(e);
-    setText("loading", `❌ ${e.message}`);
-   }
+    console.error("Subtext cabinet load failed:", e);
+    const loading = document.getElementById("loading");
+    if (loading) {
+      loading.classList.remove("hidden");
+      loading.style.display = "block";
+      loading.innerHTML = "";
+      const message = document.createElement("p");
+      message.textContent = "Не удалось загрузить данные кабинета. " + (e?.message || "Проверьте соединение и попробуйте ещё раз.");
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Повторить загрузку";
+      retry.style.cssText = "margin:12px auto;padding:10px 18px;border:0;border-radius:10px;background:#315d7a;color:white;font:inherit;cursor:pointer";
+      retry.addEventListener("click", () => { loading.textContent = "Загружаем…"; loadCabinet(); });
+      loading.append(message, retry);
+    }
+    document.getElementById("main")?.classList.add("hidden");
+  }
  }
 
 
@@ -1162,7 +1170,14 @@ function renderCourseData() {
   if (badgeBox) {
     const badges = cabinetData?.badges || [];
     badgeBox.innerHTML = badges.length
-      ? badges.map(b => `<span class="profile-medal" title="${escapeHtml(b.title)}" aria-label="${escapeHtml(b.title)}">${escapeHtml(b.icon)}</span>`).join("")
+      ? badges.map(b => {
+          const key = String(b.key || b.badge_key || "");
+          const file = key === "first_lesson" ? "first-lesson.svg"
+            : key === "trial_lesson" ? "trial-lesson.svg"
+            : key === "level_up" ? "level-up.svg" : "milestone.svg";
+          const number = key.match(/^lessons_(\d+)$/)?.[1] || "";
+          return `<span class="profile-medal" title="${escapeHtml(b.title)}" aria-label="${escapeHtml(b.title)}"><img src="badges/${file}" alt=""><b>${number}</b></span>`;
+        }).join("")
       : '<span class="profile-badges-empty">Медали появятся с первыми уроками</span>';
   }
   if (!cabinetData) return;
