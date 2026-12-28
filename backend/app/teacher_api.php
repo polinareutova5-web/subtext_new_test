@@ -142,6 +142,17 @@ function teacherApi(string $action,array $input): never {
                 'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent]);
         }
 
+        if($action==='teacher_admin_update_student_lesson_link'){
+            $studentId=trim((string)($input['studentId']??''));$url=trim((string)($input['lessonLink']??''));
+            if($studentId==='')jsonResponse(['success'=>false,'error'=>'Не выбран ученик.'],400);
+            if($url!==''&&(!filter_var($url,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($url,PHP_URL_SCHEME)),['http','https'],true)))jsonResponse(['success'=>false,'error'=>'Укажите корректную ссылку, начинающуюся с http:// или https://.'],400);
+            $q=db()->prepare('UPDATE student_profiles SET legacy_lesson_link=? WHERE id=? AND is_active=1');
+            $q->execute([$url!==''?$url:null,$studentId]);
+            if($q->rowCount()===0){$q=db()->prepare('SELECT id FROM student_profiles WHERE id=? AND is_active=1');$q->execute([$studentId]);if(!$q->fetch())jsonResponse(['success'=>false,'error'=>'Активный ученик не найден.'],404);}
+            audit($actor,'teacher.student_lesson_link_updated','student',$studentId);
+            jsonResponse(['success'=>true,'lessonLink'=>$url]);
+        }
+
         if($action==='teacher_admin_update_student_avatar'){
             $studentId=trim((string)($input['studentId']??''));
             $reset=(bool)($input['reset']??false);
