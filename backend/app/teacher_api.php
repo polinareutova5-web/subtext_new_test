@@ -125,7 +125,7 @@ function teacherApi(string $action,array $input): never {
                     FROM lessons l JOIN course_catalog c ON c.id=l.course_id
                     LEFT JOIN lesson_assignments la ON la.lesson_id=l.id
                     WHERE l.course_id IN ('.$marks.')
-                    GROUP BY l.id
+                    GROUP BY l.id,c.code
                     HAVING assigned_student_ids IS NULL OR assigned_student_ids="" OR FIND_IN_SET(?,assigned_student_ids)>0
                     ORDER BY c.sort_order,l.lesson_number');
                 $q->execute([...$courseIdsForStudent,$studentId]);$lessonsForStudent=$q->fetchAll();
