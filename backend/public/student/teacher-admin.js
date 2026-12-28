@@ -144,7 +144,7 @@ window.teacherAddSlot = async function (isGroup) {
     addTime();addTime();addTime();
     panel.querySelector("#daily-slot-add-time").onclick=addTime;
     panel.querySelector("#daily-slots-form").onsubmit=async e=>{e.preventDefault();const times=[...rows.querySelectorAll('input[type="time"]')].map(x=>x.value).filter(Boolean);if(!times.length){alert("Добавьте хотя бы одно время.");return;}try{const result=await api("teacher_save_individual_slots",{course:course(),date:e.currentTarget.elements.date.value,times});alert("Создано: "+result.created.length+". Пропущено (уже существовали): "+result.skipped.length+".");await loadTab();}catch(err){alert(err.message);}};
-    panel.querySelector("#copy-daily-slots-form").onsubmit=async e=>{e.preventDefault();const dates=e.currentTarget.elements.targetDates.value.split(/[\\n,;]+/).map(x=>x.trim()).filter(Boolean);try{const result=await api("teacher_copy_individual_day",{course:course(),sourceDate:e.currentTarget.elements.sourceDate.value,targetDates:dates});alert("Скопировано слотов: "+result.created+". Уже существовало: "+result.skipped+".");await loadTab();}catch(err){alert(err.message);}};
+    panel.querySelector("#copy-daily-slots-form").onsubmit=async e=>{e.preventDefault();const dates=e.currentTarget.elements.targetDates.value.split(String.fromCharCode(10)).flatMap(x=>x.split(",")).map(x=>x.trim()).filter(Boolean);try{const result=await api("teacher_copy_individual_day",{course:course(),sourceDate:e.currentTarget.elements.sourceDate.value,targetDates:dates});alert("Скопировано слотов: "+result.created+". Уже существовало: "+result.skipped+".");await loadTab();}catch(err){alert(err.message);}};
     return;
   }
   const date = prompt("Дата (ГГГГ-ММ-ДД):"); if (!date) return;
