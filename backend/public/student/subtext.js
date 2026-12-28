@@ -1134,19 +1134,6 @@ function renderCourseData() {
   if (!cabinetData) return;
   const course = getCurrentCourse();
   
-  const achievements = document.getElementById("achievements-list");
-  if (achievements) {
-    const list = (cabinetData.achievements || []).filter(a => a.course === course);
-    achievements.innerHTML = list.length
-      ? list.map(a => `<div style="display:flex;flex-direction:column;align-items:center;width:100px;">
-          <div style="width:80px;height:80px;border-radius:50%;overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.15);background:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:8px;">
-            <img src="${escapeAttr(a.image)}" alt="${escapeAttr(a.title)}" style="width:100%;height:100%;object-fit:cover;">
-          </div>
-          <div style="font-size:0.8rem;text-align:center;font-weight:600;">${escapeHtml(a.title)}</div>
-        </div>`).join("")
-      : '<p style="opacity:.6">Пока нет достижений</p>';
-  }
-
   const lessons = document.getElementById("lessons-list");
   if (lessons) {
     const list = (cabinetData.lessons || []).filter(l => l.course === course);
