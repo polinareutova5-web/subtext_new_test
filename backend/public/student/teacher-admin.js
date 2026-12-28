@@ -152,7 +152,10 @@ window.teacherRenderScheduleCalendar = async function(root) {
     const get=t=>parts.find(p=>p.type===t)?.value||"";
     return get("year")+"-"+get("month")+"-"+get("day");
   };
-  const today=new Date(), toKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const toKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+  const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
+  const part=t=>todayParts.find(p=>p.type===t)?.value||"01";
+  const today=new Date(Number(part("year")),Number(part("month"))-1,Number(part("day")));
   let selectedDate=toKey(today), month=new Date(today.getFullYear(),today.getMonth(),1);
   const titleDate=key=>{const [y,m,d]=key.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});};
   const daySlots=key=>individual.filter(s=>keyOf(s.legacy_date_text,s.starts_at)===key);
@@ -177,7 +180,7 @@ window.teacherRenderScheduleCalendar = async function(root) {
       '<h3>Добавить индивидуальные слоты</h3><form id="calendar-slot-form" class="schedule-form"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" readonly><div id="calendar-times"></div><button type="button" id="calendar-add-time">＋ Добавить время</button><button type="submit">Сохранить слоты</button></form>'+
       '<div class="schedule-copy"><h3>Копировать расписание</h3><form id="calendar-copy-form" class="schedule-form"><label>Скопировать слоты с '+selectedDate+'</label><input type="hidden" name="sourceDate" value="'+selectedDate+'"><label>Даты назначения (каждая с новой строки)</label><textarea name="targetDates" placeholder="2027-01-05&#10;2027-01-07" required></textarea><button type="submit">Копировать на выбранные даты</button></form></div>'+
       '<div class="schedule-copy"><h3>Групповое занятие</h3><button type="button" class="schedule-group-button" id="calendar-add-group">＋ Добавить групповое занятие</button></div></div>';
-    shell.querySelectorAll("[data-calendar-date]").forEach(b=>b.addEventListener("click",()=>{selectedDate=b.dataset.calendarDate;render();}));
+    shell.querySelectorAll("[data-calendar-date]").forEach(b=>b.addEventListener("click",()=>{selectedDate=b.dataset.calendarDate;const chosen=new Date(selectedDate+"T00:00:00");if(chosen.getMonth()!==month.getMonth()||chosen.getFullYear()!==month.getFullYear())month=new Date(chosen.getFullYear(),chosen.getMonth(),1);render();}));
     shell.querySelector("#schedule-prev").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);render();};
     shell.querySelector("#schedule-next").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);render();};
     const rows=shell.querySelector("#calendar-times");
