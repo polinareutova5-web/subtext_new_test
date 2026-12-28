@@ -289,7 +289,8 @@ window.teacherRenderAdmin = async function () {
     const teachers = data.teachers.map(t => {
       const active = Number(t.account_active ?? t.is_active) && Number(t.is_active);
       const isOwner = t.role === "owner" || t.account_type === "owner";
-      const actions = isOwner ? "" : (active
+      const canManageStaff = window.teacherAccountType === "owner";
+      const actions = (isOwner || !canManageStaff) ? "" : (active
         ? '<button type="button" data-reset-teacher="' + esc(t.id) + '">Сбросить пароль</button><button type="button" class="danger" data-deactivate-teacher="' + esc(t.id) + '">Отключить</button>'
         : '<button type="button" data-restore-teacher="' + esc(t.id) + '">Восстановить доступ</button>');
       return '<div class="admin-list-item"><strong>' + esc(t.display_name) + '</strong> <span class="status">' + esc(t.role) + '</span><div class="admin-hint">Логин: ' + esc(t.legacy_login || "—") + ' · ' + esc(t.courses || "Нет назначенных предметов") + (active ? "" : " · отключён") + '</div><div class="admin-toolbar">' + actions + '</div></div>';
