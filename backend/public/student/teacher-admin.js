@@ -498,7 +498,6 @@ async function teacherOpenStudentCard(studentId) {
     const s = d.student;
     const avatar = s.avatar_url || "default-avatar.svg";
     const rawLessonLink = String(s.legacy_lesson_link || "").trim();
-    const rawLessonLink = String(s.legacy_lesson_link || "").trim();
     const personalLessonLink = rawLessonLink.startsWith("https://") || rawLessonLink.startsWith("http://") ? rawLessonLink : ""
     const courseOptions = d.courses.map(c => '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>').join("");
     const progressCards = d.courses.map(c => '<article class="student-detail-stat"><small>' + esc(c.name) + '</small><strong>' + esc(c.progress ?? 0) + '%</strong><span>Уровень: ' + esc(c.level || "не указан") + '</span><button type="button" data-edit-progress="' + esc(c.code) + '">Изменить прогресс</button></article>').join("");
