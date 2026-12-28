@@ -432,11 +432,7 @@ async function teacherRenderUnifiedStudents() {
           '<span class="student-row-stat"><small>Монеты</small><b>' + esc(s.coins ?? 0) + '</b></span>' +
           '<span class="student-row-arrow">›</span></button>';
       }).join("") : '<div class="empty">По выбранному предмету учеников пока нет.</div>') + '</div>';
-    document.getElementById("student-add-new").addEventListener("click", async () => {
-      activeTab = "student-management";
-      await teacherRenderStudentManagement();
-      document.getElementById("section-title").textContent = "Добавить ученика";
-    });
+    document.getElementById("student-add-new").addEventListener("click", () => { activeTab = "student-management"; loadTab(); });
     const search = document.getElementById("student-search");
     search.addEventListener("input", () => {
       const q = search.value.trim().toLocaleLowerCase("ru");
@@ -537,7 +533,7 @@ async function teacherOpenStudentCard(studentId) {
     document.getElementById("assign-existing-lesson").addEventListener("click", async () => {
       if (!lessonSelect.value) { alert("Выберите урок."); return; }
       try {
-        const result = await api("teacher_admin_assign_lesson", {studentId:s.id,lessonId:lessonSelect.value});
+        const result = await api("teacher_assign_lesson_to_student", {studentId:s.id,lessonId:lessonSelect.value});
         alert(result.alreadyGlobal ? "Этот урок уже доступен всем ученикам выбранного предмета." : "Урок назначен ученику.");
         await teacherOpenStudentCard(studentId);
       } catch (e) { alert(e.message); }
