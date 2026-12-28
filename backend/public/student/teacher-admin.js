@@ -507,22 +507,19 @@ async function teacherOpenStudentCard(studentId) {
     const rawLessonLink = String(s.legacy_lesson_link || "").trim();
     const personalLessonLink = rawLessonLink.startsWith("https://") || rawLessonLink.startsWith("http://") ? rawLessonLink : ""
     const courseOptions = d.courses.map(c => '<option value="' + esc(c.code) + '">' + esc(c.name) + '</option>').join("");
-    const progressCards = d.courses.map(c => '<article class="student-detail-stat"><small>' + esc(c.name) + '</small><strong>' + esc(c.progress ?? 0) + '%</strong><span>Уровень: ' + esc(c.level || "не указан") + '</span><button type="button" data-edit-progress="' + esc(c.code) + '">Изменить прогресс</button></article>').join("");
-    const lessonRows = d.lessons.map(l => '<article class="student-detail-item"><strong>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</strong><div class="admin-hint">' + esc(l.course) + '</div><div class="toolbar">' +
-      (l.lesson_url ? '<a href="' + esc(l.lesson_url) + '" target="_blank" rel="noopener">Презентация</a>' : '<span class="admin-hint">Презентация не добавлена</span>') +
-      (l.homework_url ? '<a href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '<span class="admin-hint">Домашнее задание не прикреплено</span>') +
-      '<button type="button" data-edit-student-lesson="' + esc(l.id) + '">Изменить</button></div></article>').join("");
+    const progressCards = d.courses.map(c => '<article class="student-detail-stat"><small>' + esc(c.name) + '</small><div class="student-editable"><strong class="student-inline-value">' + esc(c.progress ?? 0) + '%</strong><button type="button" class="student-edit-icon" data-edit-progress-field="' + esc(c.code) + '" data-field="progress" aria-label="Изменить прогресс" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">Уровень: ' + esc(c.level || "не указан") + '</span><button type="button" class="student-edit-icon" data-edit-progress-field="' + esc(c.code) + '" data-field="level" aria-label="Изменить уровень" title="Изменить">✎</button></div></article>
+    const lessonRows = d.lessons.map(l => '<article class="student-detail-item"><div class="student-editable"><strong class="student-inline-value">Урок ' + esc(l.lesson_number) + '</strong><button type="button" class="student-edit-icon" data-lesson-field="lesson_number" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить номер урока" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">' + esc(l.title || "Без названия") + '</span><button type="button" class="student-edit-icon" data-lesson-field="title" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить тему урока" title="Изменить">✎</button></div><div class="admin-hint">' + esc(l.course) + '</div><div class="student-editable"><span class="student-inline-value">' + (l.lesson_url ? '<a href="' + esc(l.lesson_url) + '" target="_blank" rel="noopener">Презентация</a>' : '<span class="admin-hint">Презентация не добавлена</span>') + '</span><button type="button" class="student-edit-icon" data-lesson-field="lesson_url" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить ссылку на презентацию" title="Изменить">✎</button></div><div class="student-editable"><span class="student-inline-value">' + (l.homework_url ? '<a href="' + esc(l.homework_url) + '" target="_blank" rel="noopener">Домашнее задание</a>' : '<span class="admin-hint">Домашнее задание не прикреплено</span>') + '</span><button type="button" class="student-edit-icon" data-lesson-field="homework_url" data-lesson-id="' + esc(l.id) + '" aria-label="Изменить ссылку на домашнее задание" title="Изменить">✎</button></div></article>').join("");
     const homeworkRows = d.homework.map(h => {
       const lessonOptions = d.lessons.filter(l => l.course === h.course).map(l => '<option value="' + esc(l.id) + '"' + (String(h.accepted_lesson_id || '') === String(l.id) ? ' selected' : '') + '>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</option>').join("");
       const association = h.status === "Проверено" ? '<div class="toolbar"><select data-homework-lesson="' + esc(h.id) + '"><option value="">Не прикреплять к уроку</option>' + lessonOptions + '</select><button type="button" data-save-homework-lesson="' + esc(h.id) + '">Сохранить привязку</button></div>' : '<small class="admin-hint">Привязать к уроку можно после принятия работы.</small>';
       return '<article class="student-detail-item"><strong>Урок ' + esc(h.lesson_number) + ' · ' + esc(h.course) + '</strong><div class="admin-hint">' + esc(h.submitted_at) + ' · ' + esc(h.status) + '</div><p>' + esc(h.comment || "Без комментария") + '</p>' + (h.teacher_feedback ? '<small>Комментарий преподавателя: ' + esc(h.teacher_feedback) + '</small>' : '') + association + '</article>';
     }).join("");
     const bookingRows = d.bookings.map(b => '<article class="student-detail-item"><strong>' + esc(b.display_date_text || b.starts_at) + ' · ' + esc(b.display_time_text || "") + '</strong><div class="admin-hint">' + esc(b.course) + ' · ' + esc(b.status === "cancelled" ? "Отменено" : b.status === "missed" ? "Пропущено" : new Date(b.starts_at).getTime() < Date.now() ? "Состоялось" : "Предстоит") + '</div></article>').join("");
-    root.innerHTML = '<div class="student-card-toolbar"><button type="button" id="student-back">← Все ученики</button><button type="button" id="student-edit-profile">Изменить данные</button><button type="button" class="danger" id="student-reset-password">Сбросить пароль</button></div>' +
-      '<section class="student-profile-head"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><div><h2>' + esc(s.display_name) + '</h2><p>ID / логин: <b>' + esc(s.legacy_id) + '</b> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="toolbar"><label class="button-like" for="student-avatar-file">Загрузить / заменить аватар</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="danger" id="student-avatar-reset">Вернуть стандартную аватарку</button></div><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div></section>' +
+    root.innerHTML = '<div class="student-card-toolbar"><button type="button" id="student-back">← Все ученики</button><button type="button" class="danger" id="student-reset-password">Сбросить пароль</button></div>' +
+      '<section class="student-profile-head"><div class="student-avatar-editor"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><label class="student-avatar-pencil" for="student-avatar-file" aria-label="Изменить аватар" title="Изменить аватар">✎</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></div><div><div class="student-editable student-name-line"><h2 class="student-inline-value">' + esc(s.display_name) + '</h2><button type="button" class="student-edit-icon" data-student-field="displayName" aria-label="Изменить имя" title="Изменить">✎</button></div><p class="student-editable"><span class="student-inline-value">ID / логин: <b>' + esc(s.legacy_id) + '</b></span><button type="button" class="student-edit-icon" data-student-field="legacyId" aria-label="Изменить логин" title="Изменить">✎</button><span> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</span></p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="student-avatar-actions"><button type="button" class="student-subtle-link" id="student-avatar-reset">Вернуть стандартную аватарку</button><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div></div></section>' +
       '<section class="student-detail-section"><h3>Личная информация и показатели</h3><div class="student-detail-stats">' +
-      '<article class="student-detail-stat"><small>Монеты</small><strong>' + esc(s.coins) + '</strong><button type="button" id="student-edit-profile-2">Изменить данные и монеты</button></article>' +
-      '<article class="student-detail-stat"><small>Осталось уроков</small><strong>' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" id="student-edit-lessons-remaining">Изменить количество</button></article>' + '<article class="student-detail-stat"><small>Ссылка на урок</small><a href="' + esc(personalLessonLink) + '" target="_blank" rel="noopener"' + (personalLessonLink ? '' : ' hidden') + '>Открыть ссылку</a><button type="button" id="student-edit-lesson-link">Изменить ссылку</button></article>' + progressCards + '</div></section>' +
+      '<article class="student-detail-stat"><small>Монеты</small><div class="student-editable"><strong class="student-inline-value">' + esc(s.coins) + '</strong><button type="button" class="student-edit-icon" data-student-field="coins" aria-label="Изменить количество монет" title="Изменить">✎</button></div></article>' +
+      '<article class="student-detail-stat"><small>Осталось уроков</small><div class="student-editable"><strong class="student-inline-value">' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" class="student-edit-icon" data-student-field="lessonsRemaining" aria-label="Изменить количество уроков" title="Изменить">✎</button></div></article>' + '<article class="student-detail-stat"><small>Ссылка на урок</small><div class="student-editable"><span class="student-inline-value">' + (personalLessonLink ? '<a href="' + esc(personalLessonLink) + '" target="_blank" rel="noopener">Открыть ссылку</a>' : '<span class="admin-hint">Не назначена</span>') + '</span><button type="button" class="student-edit-icon" data-student-field="lessonLink" aria-label="Изменить ссылку" title="Изменить">✎</button></div></article>' + progressCards + '</div></section>' +
       '<section class="student-detail-section"><div class="student-section-heading"><div><h3>Уроки</h3><p class="admin-hint">Уроки, презентации и домашние задания этого ученика.</p></div><button type="button" id="student-toggle-lesson-tools" class="student-add-button">＋ Добавить</button></div>' +
       (lessonRows || '<div class="admin-hint">Пока нет назначенных уроков.</div>') +
       '<details class="student-lesson-tools" id="student-lesson-tools"><summary>Добавить новый урок или назначить существующий</summary><div class="student-lesson-tools-inner"><h4>Новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
@@ -531,39 +528,64 @@ async function teacherOpenStudentCard(studentId) {
       '<section class="student-detail-section"><h3>История домашних заданий</h3>' + (homeworkRows || '<div class="admin-hint">Отправленных работ пока нет.</div>') + '</section>' +
       '<section class="student-detail-section"><h3>История записей на занятия</h3>' + (bookingRows || '<div class="admin-hint">Записей пока нет.</div>') + '</section>';
     document.getElementById("student-back").addEventListener("click", () => loadTab());
-    const editProfile = async () => {
-      const legacyId = prompt("ID / логин ученика:", s.legacy_id); if (legacyId === null) return;
-      const displayName = prompt("Имя и фамилия:", s.display_name); if (displayName === null) return;
-      const coins = prompt("Количество монет:", s.coins ?? 0); if (coins === null) return;
-      const lessonsRemaining = prompt("Осталось уроков (пусто — не указано):", s.lessons_remaining ?? ""); if (lessonsRemaining === null) return;
-      try {
-        await api("teacher_admin_update_student", {studentId:s.id,legacyId,displayName,coins:Number(coins),lessonsRemaining,courseCodes:d.courses.map(c=>c.code)});
-        await teacherOpenStudentCard(studentId);
-      } catch (e) { alert(e.message); }
+    const inlineEdit = (button, currentValue, type, save) => {
+      const wrapper = button.closest(".student-editable");
+      if (!wrapper || wrapper.querySelector("form")) return;
+      const original = wrapper.innerHTML;
+      wrapper.innerHTML = '<form class="student-inline-form"><input class="student-inline-input" type="' + type + '" value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="submit" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button></form>';
+      const form = wrapper.querySelector("form"), input = form.querySelector("input");
+      input.focus(); input.select?.();
+      form.querySelector(".student-inline-cancel").addEventListener("click", () => { wrapper.innerHTML = original; });
+      form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]'); submit.disabled = true; submit.textContent = "Сохраняем…";
+        try { await save(input.value); await teacherOpenStudentCard(studentId); }
+        catch (e) { submit.disabled = false; submit.textContent = "Сохранить"; alert(e.message); }
+      });
     };
-    document.getElementById("student-edit-profile").addEventListener("click", editProfile);
-    document.getElementById("student-edit-lessons-remaining").addEventListener("click", async () => {
-      const current = s.lessons_remaining ?? "";
-      const value = prompt("Сколько занятий осталось у ученика? Введите целое число или оставьте поле пустым, если значение не задано.", current);
-      if (value === null) return;
-      if (value.trim() !== "" && (!/^\\d+$/.test(value.trim()) || Number(value) > 10000)) { alert("Введите целое число от 0 до 10000."); return; }
-      try {
-        await api("teacher_admin_update_student", {studentId:s.id,legacyId:s.legacy_id,displayName:s.display_name,coins:Number(s.coins ?? 0),lessonsRemaining:value.trim(),courseCodes:d.courses.map(c=>c.code)});
-        await teacherOpenStudentCard(studentId);
-      } catch (e) { alert(e.message); }
+    const updateStudent = async patch => api("teacher_admin_update_student", {
+      studentId:s.id, legacyId:patch.legacyId ?? s.legacy_id, displayName:patch.displayName ?? s.display_name,
+      coins:Number(patch.coins ?? s.coins ?? 0), lessonsRemaining:patch.lessonsRemaining ?? (s.lessons_remaining ?? ""),
+      courseCodes:d.courses.map(c=>c.code)
     });
+    root.querySelectorAll("[data-student-field]").forEach(button => button.addEventListener("click", () => {
+      const field = button.dataset.studentField;
+      const current = field === "displayName" ? s.display_name : field === "legacyId" ? s.legacy_id : field === "coins" ? s.coins : s.lessons_remaining;
+      const inputType = field === "coins" || field === "lessonsRemaining" ? "number" : "text";
+      inlineEdit(button, current, inputType, value => {
+        if (field === "coins" && (!/^\\d+$/.test(value.trim()) || Number(value) > 1000000)) throw new Error("Введите целое число монет от 0 до 1 000 000.");
+        if (field === "lessonsRemaining" && value.trim() !== "" && (!/^\\d+$/.test(value.trim()) || Number(value) > 10000)) throw new Error("Введите целое число от 0 до 10 000 или оставьте поле пустым.");
+        return updateStudent({[field]:field === "lessonsRemaining" ? value.trim() : field === "coins" ? Number(value) : value.trim()});
+      });
+    }));
+    root.querySelectorAll("[data-edit-progress-field]").forEach(button => button.addEventListener("click", () => {
+      const c = d.courses.find(x => x.code === button.dataset.editProgressField); if (!c) return;
+      const field = button.dataset.field, current = field === "progress" ? c.progress ?? 0 : c.level || "";
+      inlineEdit(button, current, field === "progress" ? "number" : "text", value => {
+        if (field === "progress" && (!/^\\d+(?:\\.\\d+)?$/.test(value.trim()) || Number(value) < 0 || Number(value) > 100)) throw new Error("Прогресс должен быть от 0 до 100.");
+        return api("teacher_update_progress", {course:c.code,studentProfileId:s.id,progress:Number(field === "progress" ? value : c.progress ?? 0),level:field === "level" ? value.trim() : (c.level || ""),schoolRank:c.school_rank || "",schoolTopText:c.school_top_text || ""});
+      });
+    }));
+    root.querySelectorAll("[data-student-field='lessonLink']").forEach(button => button.addEventListener("click", () => {
+      inlineEdit(button, s.legacy_lesson_link || "", "url", value => api("teacher_admin_update_student_lesson_link", {studentId:s.id,lessonLink:value.trim()}));
+    }));
+    root.querySelectorAll("[data-lesson-field]").forEach(button => button.addEventListener("click", () => {
+      const lesson = d.lessons.find(item => String(item.id) === button.dataset.lessonId); if (!lesson) return;
+      const field = button.dataset.lessonField;
+      const current = field === "lesson_number" ? lesson.lesson_number : field === "title" ? lesson.title : field === "lesson_url" ? lesson.lesson_url : lesson.homework_url;
+      inlineEdit(button, current || "", field.endsWith("_url") ? "url" : "text", value => api("teacher_save_lesson", {
+        course:lesson.course,id:lesson.id,lessonNumber:field === "lesson_number" ? value.trim() : lesson.lesson_number,
+        title:field === "title" ? value.trim() : (lesson.title || ""),subject:lesson.subject_label || "",
+        lessonUrl:field === "lesson_url" ? value.trim() : (lesson.lesson_url || ""),
+        homeworkUrl:field === "homework_url" ? value.trim() : (lesson.homework_url || "")
+      }));
+    }));
     document.getElementById("student-toggle-lesson-tools").addEventListener("click", () => {
       const details = document.getElementById("student-lesson-tools");
       details.open = !details.open;
       if (details.open) details.scrollIntoView({behavior:"smooth",block:"nearest"});
     });
-    document.getElementById("student-edit-profile-2").addEventListener("click", editProfile);
-    document.getElementById("student-edit-lesson-link").addEventListener("click", async () => {
-      const lessonLink = prompt("Личная ссылка на онлайн-урок ученика (можно оставить пустой):", s.legacy_lesson_link || "");
-      if (lessonLink === null) return;
-      try { await api("teacher_admin_update_student_lesson_link", {studentId:s.id,lessonLink:lessonLink.trim()}); await teacherOpenStudentCard(studentId); }
-      catch (e) { alert(e.message); }
-    });
+legacy link handlers
     document.getElementById("student-reset-password").addEventListener("click", async () => {
       if (!confirm("Сбросить пароль ученика? Все его активные сессии завершатся.")) return;
       try {
@@ -572,19 +594,6 @@ async function teacherOpenStudentCard(studentId) {
         showAdminCredential("Временный пароль ученика", s.legacy_id, result.temporaryPassword);
       } catch (e) { alert(e.message); }
     });
-    root.querySelectorAll("[data-edit-student-lesson]").forEach(button => button.addEventListener("click", async () => {
-      const lesson = d.lessons.find(item => String(item.id) === button.dataset.editStudentLesson);
-      if (!lesson) return;
-      const lessonNumber = prompt("Номер урока:", lesson.lesson_number || ""); if (lessonNumber === null) return;
-      const title = prompt("Тема / название урока:", lesson.title || ""); if (title === null) return;
-      const subject = prompt("Подпись предмета (можно оставить пустой):", lesson.subject_label || ""); if (subject === null) return;
-      const lessonUrl = prompt("Ссылка на презентацию (пустое поле удалит ссылку):", lesson.lesson_url || ""); if (lessonUrl === null) return;
-      const homeworkUrl = prompt("Ссылка на домашнее задание (пустое поле открепит его):", lesson.homework_url || ""); if (homeworkUrl === null) return;
-      try {
-        await api("teacher_save_lesson", {course:lesson.course,id:lesson.id,lessonNumber,title,subject,lessonUrl,homeworkUrl});
-        await teacherOpenStudentCard(studentId);
-      } catch (e) { alert(e.message); }
-    }));
     root.querySelectorAll("[data-save-homework-lesson]").forEach(button => button.addEventListener("click", async () => {
       const homeworkId = button.dataset.saveHomeworkLesson;
       const lessonId = root.querySelector('[data-homework-lesson="' + homeworkId + '"]').value;
@@ -663,7 +672,21 @@ async function teacherOpenStudentCard(studentId) {
     .student-row-stat{display:grid;gap:4px;min-width:75px}.student-row-stat b{font-size:14px}
     .student-row-arrow{font-size:25px;color:#8aa2b8}
     .student-card-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}
+    .student-editable{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+    .student-name-line{gap:8px}.student-name-line h2{margin:0}
+    .student-edit-icon{display:inline-flex;align-items:center;justify-content:center;width:25px;height:25px;min-width:25px;padding:0;border:1px solid #dce8f5;border-radius:7px;background:#f7fbff;color:#557a9e;font-size:16px;line-height:1;box-shadow:none}
+    .student-edit-icon:hover{background:#eaf4ff;color:#176fe5;transform:none}
+    .student-inline-form{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%;margin:3px 0}
+    .student-inline-input{min-width:90px;max-width:260px;padding:7px 9px!important;border-radius:8px!important}
+    .student-inline-save,.student-inline-cancel{padding:7px 10px!important;border-radius:8px!important;font-size:12px}
+    .student-inline-cancel{background:#eef3f8;color:#49647c}
     .student-profile-head{display:flex;align-items:center;gap:20px;padding:22px;background:#fff;border:1px solid #e1edf9;border-radius:18px;margin-bottom:16px}
+    .student-avatar-editor{position:relative;width:104px;height:104px;flex:none}
+    .student-profile-head .student-avatar-editor>img{width:104px;height:104px;object-fit:cover;border-radius:50%;background:#e8f0f8}
+    .student-avatar-pencil{position:absolute;right:-3px;bottom:1px;display:grid;place-items:center;width:30px;height:30px;border:2px solid #fff;border-radius:50%;background:#176fe5;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 3px 10px #173e6325}
+    .student-avatar-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}
+    .student-subtle-link{padding:0!important;background:transparent!important;color:#6b8298!important;font-size:12px!important;font-weight:500!important;box-shadow:none!important;text-decoration:underline}
+    .student-subtle-link:hover{transform:none!important}
     .student-profile-head>img{width:104px;height:104px;object-fit:cover;border-radius:50%;background:#e8f0f8;flex:none}
     .student-profile-head h2{margin:0 0 7px}.student-profile-head p{margin:5px 0;color:#627d95}
     .student-detail-section{background:#fff;border:1px solid #e1edf9;border-radius:18px;padding:20px;margin:14px 0}
