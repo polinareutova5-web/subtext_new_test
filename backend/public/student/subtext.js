@@ -1143,6 +1143,7 @@ function renderCourseData() {
           const actions = [
             materialLink ? `<a href="${escapeAttr(materialLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">Материалы</a>` : "",
             homeworkLink ? `<a href="${escapeAttr(homeworkLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">ДЗ</a>` : "",
+            ...(l.completedHomework || []).map(hw => `<a href="${escapeAttr(hw.url)}" class="lesson-btn lesson-action-btn" target="_blank" rel="noopener">Выполненное домашнее задание</a>`),
           ].filter(Boolean).join("");
 
           return `<div class="lesson-card">
@@ -1332,7 +1333,7 @@ async function loadHomeworkHistory() {
       escapeHtml(getCourseLabel(item.course)) + ' · урок ' + escapeHtml(item.lesson_number) +
       '</strong><span class="homework-history-status">' + escapeHtml(item.status) + '</span></div>' +
       '<p>' + escapeHtml(item.comment || "Комментарий не добавлен.") + '</p>' +
-      (item.file_name ? '<p class="muted">Файл: ' + escapeHtml(item.file_name) + '</p>' : '') +
+      (item.file_name ? '<p class="muted">Файл: ' + escapeHtml(item.file_name) + (item.status === "Проверено" ? ' · <a href="../api/student-homework-file.php?id=' + encodeURIComponent(item.id) + '" target="_blank" rel="noopener">Выполненное домашнее задание</a>' : '') + '</p>' : '') +
       (item.teacher_feedback ? '<div class="homework-feedback"><strong>Комментарий преподавателя:</strong><p>' + escapeHtml(item.teacher_feedback) + '</p></div>' : '') +
       '<small class="muted">' + escapeHtml(item.submitted_at || "") + '</small></article>'
     ).join("") : '<p class="muted">Вы ещё не отправляли домашние задания.</p>';
