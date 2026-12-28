@@ -133,17 +133,35 @@ function cabinetPayload(array $student, array $enrollments): array {
                 $assigned=$assignedBy[$l['id']] ?? [];
                 if($assigned && !in_array($student['student_id'],$assigned,true)) continue;
                 $course='';foreach($enrollments as $e)if($e['course_id']===$l['course_id']){$course=$e['course_code'];break;}
-                $lessons[]=['id'=>$l['id'],'num'=>$l['lesson_number'],'title'=>$l['title'] ?? '', 'link'=>$l['lesson_url'] ?? '', 'hwLink'=>$l['homework_url'] ?? '', 'subject'=>$l['subject_label'] ?? '', 'course'=>$course];
+                $lessons[]=['id'=>$l['id'],'num'=>$l['lesson_number'],'courseId'=>$l['course_id'],'title'=>$l['title'] ?? '', 'link'=>$l['lesson_url'] ?? '', 'hwLink'=>$l['homework_url'] ?? '', 'subject'=>$l['subject_label'] ?? '', 'course'=>$course];
             }
         }
 
-        $q=$pdo->prepare('SELECT h.id,h.accepted_lesson_id,h.file_name,h.file_url,h.storage_path,h.status FROM homework_submissions h WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status="Проверено" AND h.accepted_lesson_id IS NOT NULL ORDER BY h.reviewed_at DESC');
+        $q=$pdo->prepare('SELECT h.id,h.course_id,h.lesson_number,h.accepted_lesson_id,h.file_name,h.file_url,h.storage_path,h.status,h.comment,h.teacher_feedback,h.submitted_at FROM homework_submissions h WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status<>"Удалено" ORDER BY h.submitted_at DESC');
         $q->execute(array_merge([$student['student_id']],$courseIds));
-        $acceptedHomework=[];
-        foreach($q->fetchAll() as $hw){$downloadUrl=!empty($hw['storage_path'])?'../api/student-homework-file.php?id='.rawurlencode($hw['id']):((string)($hw['file_url']??''));
+        $submittedHomework=[];
+        foreach($q->fetchAll() as $hw){
+            $downloadUrl=!empty($hw['storage_path'])?'../api/student-homework-file.php?id='.rawurlencode($hw['id']):((string)($hw['file_url']??''));
             $scheme=strtolower((string)parse_url($downloadUrl,PHP_URL_SCHEME));
-            if(in_array($scheme,['https','http'],true))$acceptedHomework[$hw['accepted_lesson_id']][]=['id'=>$hw['id'],'fileName'=>$hw['file_name'],'url'=>$downloadUrl];}
-        foreach($lessons as &$lesson){$lesson['completedHomework']=$acceptedHomework[$lesson['id']]??[];}
+            if(!str_starts_with($downloadUrl,'../api/')&&!in_array($scheme,['https','http'],true))continue;
+            $submittedAt='';
+            if(!empty($hw['submitted_at'])){
+                $submittedAt=(new DateTimeImmutable((string)$hw['submitted_at'],new DateTimeZone('UTC')))
+                    ->setTimezone(new DateTimeZone(appConfig()['timezone']))->format('d.m.Y H:i');
+            }
+            $submittedHomework[]=['id'=>$hw['id'],'courseId'=>$hw['course_id'],'lessonNumber'=>trim((string)$hw['lesson_number']),
+                'acceptedLessonId'=>$hw['accepted_lesson_id'],'fileName'=>$hw['file_name'],'url'=>$downloadUrl,
+                'comment'=>$hw['comment'] ?? '','teacherFeedback'=>$hw['teacher_feedback'] ?? '',
+                'submittedAt'=>$submittedAt,'status'=>$hw['status']];
+        }
+        foreach($lessons as &$lesson){
+            $lesson['completedHomework']=[];
+            foreach($submittedHomework as $hw){
+                $sameAssignedLesson=!empty($hw['acceptedLessonId'])&&$hw['acceptedLessonId']===$lesson['id'];
+                $sameLessonNumber=empty($hw['acceptedLessonId'])&&$hw['courseId']===$lesson['courseId']&&$hw['lessonNumber']===(string)$lesson['num'];
+                if($sameAssignedLesson||$sameLessonNumber)$lesson['completedHomework'][]=$hw;
+            }
+        }
         unset($lesson);
 
         $q=$pdo->prepare('SELECT m.* FROM materials m WHERE '.$filter.' ORDER BY m.sort_order,m.id');$q->execute($filterArgs);
@@ -158,7 +176,13 @@ function cabinetPayload(array $student, array $enrollments): array {
 
         $q=$pdo->prepare('SELECT se.*,c.code FROM schedule_entries se JOIN course_catalog c ON c.id=se.course_id WHERE se.student_id=? AND se.course_id IN ('.placeholders(count($courseIds)).') ORDER BY se.starts_at');
         $q->execute(array_merge([$student['student_id']],$courseIds));
-        foreach($q->fetchAll() as $entry)$schedule[]=['id'=>$entry['id'],'date'=>$entry['display_date_text'] ?: $entry['starts_at'],'time'=>$entry['display_time_text'] ?: '','starts_at'=>$entry['starts_at'],'title'=>$entry['title'] ?: 'Занятие','course'=>$entry['code'],'link'=>$entry['description'] ?? '','status'=>$entry['status'] ?? 'booked','source'=>$entry['source'] ?? 'manual'];
+        foreach($q->fetchAll() as $entry){
+            $localStart=(new DateTimeImmutable((string)$entry['starts_at'],new DateTimeZone('UTC')))->setTimezone(new DateTimeZone(appConfig()['timezone']));
+            $schedule[]=['id'=>$entry['id'],'date'=>$entry['display_date_text'] ?: $localStart->format('Y-m-d'),
+                'time'=>$entry['display_time_text'] ?: $localStart->format('H:i'),'starts_at'=>$entry['starts_at'],
+                'title'=>$entry['title'] ?: 'Занятие','course'=>$entry['code'],'link'=>$entry['description'] ?? '',
+                'status'=>$entry['status'] ?? 'booked','source'=>$entry['source'] ?? 'manual'];
+        }
     }
     $lessonCount=count($lessons);
     $badges=[];
