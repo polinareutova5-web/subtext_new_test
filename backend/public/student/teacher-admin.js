@@ -661,6 +661,10 @@ async function teacherOpenStudentCard(studentId) {
   if(document.getElementById("student-workspace-styles")) return;
   const style=document.createElement("style");style.id="student-workspace-styles";
   style.textContent=`
+    .wrap button:not(.danger):not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link){position:relative;overflow:hidden;background:linear-gradient(135deg,#176fe5 0%,#399be9 42%,#8b8ce8 100%);color:#fff;border:1px solid #ffffff80;box-shadow:inset 0 1px 0 #ffffff66,0 5px 15px #2469a326}
+    .wrap button:not(.danger):not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link)::after{content:"";position:absolute;inset:-50% auto -50% -60%;width:34%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,#ffffffa8,transparent);transition:left .65s ease;pointer-events:none}
+    .wrap button:not(.danger):not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):hover::after{left:130%}
+    .wrap button:not(.danger):not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):hover{transform:translateY(-1px)}
     .student-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
     .student-search{margin:12px 0 18px}.student-search input{width:100%;max-width:460px}
     .unified-student-list{display:grid;gap:9px}
