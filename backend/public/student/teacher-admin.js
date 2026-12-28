@@ -462,12 +462,12 @@ async function teacherOpenStudentCard(studentId) {
       '<section class="student-profile-head"><img id="student-detail-avatar" src="' + esc(avatar) + '" alt="Аватар ученика"><div><h2>' + esc(s.display_name) + '</h2><p>ID / логин: <b>' + esc(s.legacy_id) + '</b> · ' + (Number(s.is_active) ? 'Активный аккаунт' : 'Аккаунт отключён') + '</p><p>' + esc(d.courses.map(c => c.name).join(", ") || "Предметы не назначены") + '</p><div class="toolbar"><label class="button-like" for="student-avatar-file">Загрузить / заменить аватар</label><input id="student-avatar-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><button type="button" class="danger" id="student-avatar-reset">Вернуть стандартную аватарку</button></div><small id="student-avatar-status" class="admin-hint">JPG, PNG или WEBP, до 1,5 МБ.</small></div></section>' +
       '<section class="student-detail-section"><h3>Личная информация и показатели</h3><div class="student-detail-stats">' +
       '<article class="student-detail-stat"><small>Монеты</small><strong>' + esc(s.coins) + '</strong><button type="button" id="student-edit-profile-2">Изменить данные и монеты</button></article>' +
-      '<article class="student-detail-stat"><small>Осталось уроков</small><strong>' + esc(s.lessons_remaining ?? "—") + '</strong></article>' + progressCards + '</div></section>' +
-      '<section class="student-detail-section"><h3>Уроки и материалы</h3><p class="admin-hint">Уроки, доступные этому ученику. Здесь же можно добавить новый урок или назначить существующий.</p>' +
+      '<article class="student-detail-stat"><small>Осталось уроков</small><strong>' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" id="student-edit-lessons-remaining">Изменить количество</button></article>' + progressCards + '</div></section>' +
+      '<section class="student-detail-section"><div class="student-section-heading"><div><h3>Уроки и материалы</h3><p class="admin-hint">Уроки, презентации и домашние задания ученика.</p></div><button type="button" id="student-toggle-lesson-tools" class="student-add-button">＋ Добавить</button></div>' +
       (lessonRows || '<div class="admin-hint">Пока нет назначенных уроков.</div>') +
-      '<div class="student-lesson-tools"><h4>Добавить новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
+      '<details class="student-lesson-tools" id="student-lesson-tools"><summary>Добавить новый урок или назначить существующий</summary><div class="student-lesson-tools-inner"><h4>Новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
       '<label>Предмет</label><select name="course" required>' + courseOptions + '</select><label>Номер урока</label><input name="number" required placeholder="Например, 1"><label>Название</label><input name="title" placeholder="Тема урока"><label>Ссылка на презентацию</label><input name="lessonUrl" type="url" placeholder="https://…"><label>Ссылка на домашнее задание</label><input name="homeworkUrl" type="url" placeholder="https://…"><button type="submit">Создать и назначить ученику</button></form>' +
-      '<h4>Назначить существующий урок</h4><div class="toolbar"><select id="existing-lesson-course">' + courseOptions + '</select><select id="existing-lesson-choice"><option value="">Сначала выберите предмет</option></select><button type="button" id="assign-existing-lesson">Назначить</button></div></div></section>' +
+      '<h4>Назначить существующий урок</h4><div class="toolbar"><select id="existing-lesson-course">' + courseOptions + '</select><select id="existing-lesson-choice"><option value="">Сначала выберите предмет</option></select><button type="button" id="assign-existing-lesson">Назначить</button></div></div></details></section>' +
       '<section class="student-detail-section"><h3>История домашних заданий</h3>' + (homeworkRows || '<div class="admin-hint">Отправленных работ пока нет.</div>') + '</section>' +
       '<section class="student-detail-section"><h3>История записей на занятия</h3>' + (bookingRows || '<div class="admin-hint">Записей пока нет.</div>') + '</section>';
     document.getElementById("student-back").addEventListener("click", () => loadTab());
@@ -482,6 +482,21 @@ async function teacherOpenStudentCard(studentId) {
       } catch (e) { alert(e.message); }
     };
     document.getElementById("student-edit-profile").addEventListener("click", editProfile);
+    document.getElementById("student-edit-lessons-remaining").addEventListener("click", async () => {
+      const current = s.lessons_remaining ?? "";
+      const value = prompt("Сколько занятий осталось у ученика? Введите целое число или оставьте поле пустым, если значение не задано.", current);
+      if (value === null) return;
+      if (value.trim() !== "" && (!/^\\d+$/.test(value.trim()) || Number(value) > 10000)) { alert("Введите целое число от 0 до 10000."); return; }
+      try {
+        await api("teacher_admin_update_student", {studentId:s.id,legacyId:s.legacy_id,displayName:s.display_name,coins:Number(s.coins ?? 0),lessonsRemaining:value.trim(),courseCodes:d.courses.map(c=>c.code)});
+        await teacherOpenStudentCard(studentId);
+      } catch (e) { alert(e.message); }
+    });
+    document.getElementById("student-toggle-lesson-tools").addEventListener("click", () => {
+      const details = document.getElementById("student-lesson-tools");
+      details.open = !details.open;
+      if (details.open) details.scrollIntoView({behavior:"smooth",block:"nearest"});
+    });
     document.getElementById("student-edit-profile-2").addEventListener("click", editProfile);
     document.getElementById("student-reset-password").addEventListener("click", async () => {
       if (!confirm("Сбросить пароль ученика? Все его активные сессии завершатся.")) return;
@@ -563,6 +578,14 @@ async function teacherOpenStudentCard(studentId) {
     .student-profile-head h2{margin:0 0 7px}.student-profile-head p{margin:5px 0;color:#627d95}
     .student-detail-section{background:#fff;border:1px solid #e1edf9;border-radius:18px;padding:20px;margin:14px 0}
     .student-detail-section h3{margin:0 0 14px}
+    .student-section-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    .student-section-heading h3{margin:0 0 5px}
+    .student-add-button{border:1px solid #b8d5f4;background:#f1f7ff;color:#176fe5;border-radius:11px;padding:9px 14px;font-weight:600;white-space:nowrap}
+    .student-lesson-tools{margin-top:12px;padding:12px 15px;border:1px dashed #cbdced;border-radius:14px;background:#f8fbff}
+    .student-lesson-tools summary{cursor:pointer;color:#285d91;font-weight:600}
+    .student-lesson-tools-inner{padding-top:14px}
+    .student-lesson-tools-inner h4{margin:14px 0 9px}
+    .student-detail-stat button{justify-self:start}
     .student-detail-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
     .student-detail-stat{display:grid;gap:8px;padding:14px;border:1px solid #e5eef8;border-radius:13px;background:#fbfdff}
     .student-detail-stat small,.student-detail-stat span{color:#71869a;font-size:13px}
