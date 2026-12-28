@@ -574,7 +574,9 @@ async function enterById() {
     sessionStorage.setItem("subtext_student_id", String(data.user?.id || ""));
     sessionStorage.setItem("subtext_legacy_id", String(data.user?.id || id));
     if (data.must_change_password) {
-      document.getElementById("passwordChangePanel").style.display = "flex";\n      document.getElementById("loginForm").style.display = "none";\n      document.getElementById("newPassword").focus();
+      document.getElementById("passwordChangePanel").style.display = "flex";
+      document.getElementById("loginForm").style.display = "none";
+      document.getElementById("newPassword").focus();
       document.getElementById("passwordInput").disabled = true;
       document.getElementById("idInput").disabled = true;
       
