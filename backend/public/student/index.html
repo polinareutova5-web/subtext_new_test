@@ -427,8 +427,8 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
 .password-toggle { position:absolute; right:.55rem; top:50%; transform:translateY(-50%); width:auto; min-width:3.1rem; min-height:2.7rem; padding:.45rem .65rem; border:1px solid rgba(22,119,255,.16); border-radius:12px; background:#edf7ff; color:#124fae; box-shadow:none; font-size:.82rem; }
 .password-toggle::after { display:none; }
 .password-toggle:hover,.password-toggle:focus-visible { transform:translateY(-50%); box-shadow:0 0 0 3px rgba(53,216,255,.2); }
-.password-change-overlay { position:fixed; inset:0; z-index:2000; display:none; align-items:center; justify-content:center; overflow-y:auto; padding:18px; background:rgba(3,16,35,.72); backdrop-filter:blur(8px); }
-.password-change-card { width:min(100%,430px); max-height:calc(100vh - 36px); overflow-y:auto; padding:clamp(1.25rem,4vw,2rem); border:1px solid rgba(255,255,255,.85); border-radius:24px; background:#fff; color:var(--text); text-align:left; box-shadow:0 24px 80px rgba(0,0,0,.3); }
+.password-change-overlay { display:none; width:100%; margin-top:1.35rem; padding:1.2rem 0 0; border-top:1px solid rgba(73,151,220,.2); background:transparent; }
+.password-change-card { width:100%; max-height:none; overflow:visible; padding:0; border:0; border-radius:0; background:transparent; color:var(--text); text-align:left; box-shadow:none; }
 .password-change-card h2 { margin:0 0 .55rem; color:#123d6b; font-size:1.35rem; }
 .password-change-card p { margin:0 0 1rem; color:var(--muted); font-size:.9rem; line-height:1.5; }
 .password-change-card input { font-size:16px; }
@@ -474,7 +474,7 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
       <button type="button" onclick="enterById()">Войти</button>
     </div>
 
-    <div id="passwordChangePanel" class="password-change-overlay" role="dialog" aria-modal="true" aria-labelledby="passwordChangeTitle" aria-describedby="passwordChangeDescription">
+    <div id="passwordChangePanel" class="password-change-overlay" role="region" aria-modal="false" aria-labelledby="passwordChangeTitle" aria-describedby="passwordChangeDescription">
       <div class="password-change-card">
         <h2 id="passwordChangeTitle">Создайте постоянный пароль</h2>
         <p id="passwordChangeDescription">При первом входе нужно заменить временный пароль. Придумайте пароль длиной не менее 10 символов.</p>
@@ -486,7 +486,7 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
           <input type="password" id="confirmPassword" placeholder="Повторите новый пароль" autocomplete="new-password" aria-label="Повторите новый пароль">
           <button class="password-toggle" type="button" onclick="togglePasswordVisibility('confirmPassword', this)" aria-label="Показать пароль" aria-pressed="false">Показать</button>
         </div>
-        <button type="button" onclick="changeTemporaryPassword()">Сохранить новый пароль</button>
+        <button id="saveTemporaryPassword" type="button" onclick="changeTemporaryPassword()">Сохранить новый пароль</button>
         <p class="close-note">После сохранения откроется личный кабинет.</p>
       </div>
     </div>
@@ -574,7 +574,7 @@ async function enterById() {
     sessionStorage.setItem("subtext_student_id", String(data.user?.id || ""));
     sessionStorage.setItem("subtext_legacy_id", String(data.user?.id || id));
     if (data.must_change_password) {
-      document.getElementById("passwordChangePanel").style.display = "flex";
+      document.getElementById("passwordChangePanel").style.display = "block";
       document.getElementById("loginForm").style.display = "none";
       document.getElementById("newPassword").focus();
       document.getElementById("passwordInput").disabled = true;
@@ -595,9 +595,11 @@ async function changeTemporaryPassword() {
   const password = document.getElementById("newPassword").value;
   const confirm = document.getElementById("confirmPassword").value;
   const errorEl = document.getElementById("errorMsg");
+  const saveButton = document.getElementById("saveTemporaryPassword");
   errorEl.textContent = "";
   if (password.length < 10) { errorEl.textContent = "Пароль должен содержать не менее 10 символов."; return; }
   if (password !== confirm) { errorEl.textContent = "Пароли не совпадают."; return; }
+  if (saveButton) { saveButton.disabled = true; saveButton.textContent = "Сохраняем пароль…"; }
   try {
     const csrf = getCsrfToken();
     if (!csrf) throw new Error("Сессия устарела. Войдите ещё раз.");
@@ -615,6 +617,7 @@ async function changeTemporaryPassword() {
     window.location.href = "lk.html";
   } catch (error) {
     errorEl.textContent = error.message || "Ошибка смены пароля.";
+    if (saveButton) { saveButton.disabled = false; saveButton.textContent = "Сохранить новый пароль"; }
   }
 }
 </script>
