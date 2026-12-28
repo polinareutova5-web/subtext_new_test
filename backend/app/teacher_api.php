@@ -30,7 +30,7 @@ function currentTeacher(bool $allowPasswordChange = false): array {
     if(!$allowPasswordChange&&(int)$teacher['must_change_password']===1){
         jsonResponse(['success'=>false,'error'=>'Сначала установите постоянный пароль.'],403);
     }
-    db()->prepare('UPDATE auth_sessions SET last_seen_at=UTC_TIMESTAMP(6) WHERE token_hash=?')->execute([hash('sha256',$token)]);
+    refreshActiveSession($token);
     return $teacher;
 }
 
