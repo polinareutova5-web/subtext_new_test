@@ -160,6 +160,13 @@ function cabinetPayload(array $student, array $enrollments): array {
         $q->execute(array_merge([$student['student_id']],$courseIds));
         foreach($q->fetchAll() as $entry)$schedule[]=['id'=>$entry['id'],'date'=>$entry['display_date_text'] ?: $entry['starts_at'],'time'=>$entry['display_time_text'] ?: '','starts_at'=>$entry['starts_at'],'title'=>$entry['title'] ?: 'Занятие','course'=>$entry['code'],'link'=>$entry['description'] ?? '','status'=>$entry['status'] ?? 'booked','source'=>$entry['source'] ?? 'manual'];
     }
+    $lessonCount=count($lessons);
+    $badges=[];
+    if($lessonCount>=1)$badges[]=['key'=>'first_lesson','title'=>'Первый урок','icon'=>'🌱'];
+    for($milestone=10;$milestone<=$lessonCount;$milestone+=10)$badges[]=['key'=>'lessons_'.$milestone,'title'=>$milestone.' уроков','icon'=>'🏅'];
+    $manual=db()->prepare('SELECT badge_key AS key,title,icon FROM student_badges WHERE student_id=? ORDER BY awarded_at');
+    $manual->execute([$student['student_id']]);
+    foreach($manual->fetchAll() as $badge)$badges[]=$badge;
     $notifications=notificationList($student,$enrollments);
     $courses=array_values(array_unique(array_column($enrollments,'course_code')));
     $progressByCourse=[];$levels=[];$ranks=[];
@@ -173,7 +180,7 @@ function cabinetPayload(array $student, array $enrollments): array {
             'link'=>$student['legacy_lesson_link'] ?? '', 'schedule'=>$student['legacy_schedule_text'] ?? ''
         ],
         'progress'=>$progress,'lessons'=>$lessons,'materials'=>$materials,'shop'=>$shop,'achievements'=>$achievements,
-        'schedule'=>$schedule,'notifications'=>$notifications
+        'schedule'=>$schedule,'notifications'=>$notifications,'badges'=>$badges,'lessonCount'=>$lessonCount
     ];
 }
 
