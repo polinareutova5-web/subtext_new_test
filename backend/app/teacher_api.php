@@ -97,7 +97,7 @@ function teacherApi(string $action,array $input): never {
     // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
         $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
-            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar'];
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link'];
         $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
         if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
             jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
@@ -129,7 +129,7 @@ function teacherApi(string $action,array $input): never {
                     HAVING assigned_student_ids IS NULL OR assigned_student_ids="" OR FIND_IN_SET(?,assigned_student_ids)>0
                     ORDER BY c.sort_order,l.lesson_number');
                 $q->execute([...$courseIdsForStudent,$studentId]);$lessonsForStudent=$q->fetchAll();
-                $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.submitted_at,h.teacher_feedback,c.code AS course
+                $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.submitted_at,h.teacher_feedback,h.accepted_lesson_id,h.coins_awarded,c.code AS course
                     FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
                     WHERE h.student_id=? AND h.course_id IN ('.$marks.') ORDER BY h.submitted_at DESC LIMIT 100');
                 $q->execute(array_merge([$studentId],$courseIdsForStudent));$homeworkForStudent=$q->fetchAll();
