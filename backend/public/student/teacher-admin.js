@@ -585,7 +585,7 @@ async function teacherOpenStudentCard(studentId) {
       details.open = !details.open;
       if (details.open) details.scrollIntoView({behavior:"smooth",block:"nearest"});
     });
-legacy link handlers
+
     document.getElementById("student-reset-password").addEventListener("click", async () => {
       if (!confirm("Сбросить пароль ученика? Все его активные сессии завершатся.")) return;
       try {
