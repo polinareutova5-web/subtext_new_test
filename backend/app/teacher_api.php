@@ -97,7 +97,7 @@ function teacherApi(string $action,array $input): never {
     // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
         $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
-            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_homework_lesson'];
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_homework_lesson','teacher_admin_set_badge'];
         $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
         if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
             jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
@@ -117,7 +117,7 @@ function teacherApi(string $action,array $input): never {
                 WHERE sc.student_id=? AND sc.status="active" ORDER BY c.sort_order,c.name');
             $q->execute([$studentId]);$coursesForStudent=$q->fetchAll();
             $courseIdsForStudent=array_column($coursesForStudent,'course_id');
-            $lessonsForStudent=[];$homeworkForStudent=[];$bookingsForStudent=[];
+            $lessonsForStudent=[];$homeworkForStudent=[];$bookingsForStudent=[];$studentBadges=[];
             if($courseIdsForStudent){
                 $marks=placeholders(count($courseIdsForStudent));
                 $q=db()->prepare('SELECT l.id,l.course_id,l.lesson_number,l.title,l.lesson_url,l.homework_url,l.subject_label,c.code AS course,
@@ -129,6 +129,7 @@ function teacherApi(string $action,array $input): never {
                     HAVING assigned_student_ids IS NULL OR assigned_student_ids="" OR FIND_IN_SET(?,assigned_student_ids)>0
                     ORDER BY c.sort_order,l.lesson_number');
                 $q->execute([...$courseIdsForStudent,$studentId]);$lessonsForStudent=$q->fetchAll();
+                $b=db()->prepare('SELECT badge_key,title,icon,awarded_at FROM student_badges WHERE student_id=? ORDER BY awarded_at');$b->execute([$studentId]);$studentBadges=$b->fetchAll();
                 $q=db()->prepare('SELECT h.id,h.lesson_number,h.comment,h.file_name,h.status,h.submitted_at,h.teacher_feedback,h.accepted_lesson_id,h.coins_awarded,c.code AS course
                     FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
                     WHERE h.student_id=? AND h.course_id IN ('.$marks.') ORDER BY h.submitted_at DESC LIMIT 100');
@@ -139,7 +140,29 @@ function teacherApi(string $action,array $input): never {
                 $q->execute(array_merge([$studentId],$courseIdsForStudent));$bookingsForStudent=$q->fetchAll();
             }
             jsonResponse(['success'=>true,'student'=>$student,'courses'=>$coursesForStudent,'lessons'=>$lessonsForStudent,
-                'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent]);
+                'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent,'badges'=>$studentBadges,'lesson_count'=>count($lessonsForStudent)]);
+        }
+
+        if($action==='teacher_admin_set_badge'){
+            $studentId=trim((string)($input['studentId']??''));
+            $badgeKey=trim((string)($input['badgeKey']??''));
+            $enabled=!empty($input['enabled']);
+            $catalog=[
+                'trial_lesson'=>['Пробный урок','🌟'],
+                'level_up'=>['Новый уровень','🏆']
+            ];
+            if($studentId===''||!isset($catalog[$badgeKey]))jsonResponse(['success'=>false,'error'=>'Не удалось определить достижение.'],400);
+            $q=db()->prepare('SELECT id FROM student_profiles WHERE id=?');$q->execute([$studentId]);
+            if(!$q->fetchColumn())jsonResponse(['success'=>false,'error'=>'Ученик не найден.'],404);
+            if($enabled){
+                [$title,$icon]=$catalog[$badgeKey];
+                db()->prepare('INSERT INTO student_badges(student_id,badge_key,title,icon,awarded_by) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title),icon=VALUES(icon),awarded_by=VALUES(awarded_by)')
+                    ->execute([$studentId,$badgeKey,$title,$icon,$actor]);
+            }else{
+                db()->prepare('DELETE FROM student_badges WHERE student_id=? AND badge_key=?')->execute([$studentId,$badgeKey]);
+            }
+            audit($actor,'teacher.student_badge_updated','student',$studentId,['badge_key'=>$badgeKey,'enabled'=>$enabled]);
+            jsonResponse(['success'=>true]);
         }
 
         if($action==='teacher_admin_update_homework_lesson'){
