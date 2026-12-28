@@ -1590,6 +1590,14 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
   }
 }
 
+
+/* Compact profile actions */
+.avatar-wrap{position:relative}
+.avatar-pencil-button{position:absolute;right:2px;bottom:2px;display:grid;place-items:center;width:34px;height:34px;min-height:34px;padding:0;border:2px solid #fff;border-radius:50%;background:#176fe5;color:#fff;font-size:19px;line-height:1;box-shadow:0 4px 12px rgba(20,75,130,.2)}
+.avatar-pencil-button:hover{transform:none}
+.profile-quick-actions{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center}
+.profile-action-link{min-height:0;margin:0;padding:5px 8px;border:0;background:transparent;color:#66819b;font:600 .78rem Poppins,sans-serif;box-shadow:none}
+.profile-action-link:hover{transform:none;background:rgba(255,255,255,.55);box-shadow:none}
 </style>
 </head>
 
@@ -1620,8 +1628,6 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
       <button onclick="showSection('shop')">Магазин</button>
       <button onclick="showSection('schedule')">Расписание</button>
       <button onclick="showSection('materials')">Материалы</button>
-      <!-- TEMPORARY CONTEST: when removing the contest, delete this navigation button AND the full #contest section below, then delete contest.html. -->
-      <button onclick="showSection('contest')">Конкурс</button>
       <button onclick="showSection('about')">О нас</button>
     </nav>
 
@@ -1633,12 +1639,12 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
         <div class="profile-main">
           <div class="avatar-wrap">
             <img id="avatar-img" class="avatar-img" alt="Аватар ученика">
-          </div>
-          <div style="text-align:center">
             <input id="avatar-file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden onchange="changeStudentAvatar(this)">
-            <button type="button" class="avatar-edit-button" onclick="document.getElementById('avatar-file-input').click()">Изменить аватар</button>
+            <button type="button" class="avatar-pencil-button" onclick="document.getElementById('avatar-file-input').click()" aria-label="Изменить аватар" title="Изменить аватар">✎</button>
+          </div>
+          <div class="profile-quick-actions">
             <p id="avatar-edit-status" class="avatar-edit-status" role="status" aria-live="polite"></p>
-            <button type="button" onclick="changeOwnStudentPassword()" style="margin-top:8px;padding:9px 14px;border:1px solid #b9d8f3;border-radius:12px;background:#fff;color:#176fe5;font:inherit;font-weight:600;cursor:pointer">Изменить пароль</button>
+            <button type="button" class="profile-action-link" onclick="changeOwnStudentPassword()">✎ Изменить пароль</button>
           </div>
 
           <div class="profile-copy">
@@ -1812,27 +1818,6 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
         </div>
       </section>
 
-      <!--
-        TEMPORARY CONTEST REMOVAL CHECKLIST:
-        1) Delete the "Конкурс" navigation button marked above.
-        2) Delete this entire <section id="contest">...</section> block.
-        3) Delete contest.html from the repository.
-        Keep the rest of lk.html unchanged.
-      -->
-      <!-- ===== ВРЕМЕННЫЙ ЗИМНИЙ КОНКУРС ===== -->
-      <section id="contest" class="section hidden">
-        <div class="section-title">Winter Wish Contest</div>
-        <div style="width:100%;height:min(82vh,1000px);min-height:620px;overflow:hidden;border:1px solid rgba(255,255,255,.8);border-radius:26px;background:#0b1a2b;box-shadow:0 24px 70px rgba(6,35,75,.18)">
-          <iframe
-            src="contest.html"
-            title="Winter Wish Contest — интерактивная зимняя карта"
-            style="display:block;width:100%;height:100%;border:0"
-            loading="lazy"
-            allow="autoplay"
-          ></iframe>
-        </div>
-      </section>
-
       <!-- ===== МАТЕРИАЛЫ ===== -->
       <section id="materials" class="section hidden">
         <div class="section-title">Материалы</div>
@@ -1915,7 +1900,7 @@ input:focus,select:focus,textarea:focus {outline:none;border-color:#5aa9ed;box-s
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.17/index.global.min.js"></script>
-    <script src="subtext.js?v=20261228-accepted-homework-1"></script>
+    <script src="subtext.js?v=20261228-ui-cleanup-1"></script>
 
   <div class="hearts-container" id="hearts"></div>
 
