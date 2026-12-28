@@ -1110,6 +1110,12 @@ function setMaterialsSortFilter(course, key) {
 }
 window.setMaterialsSortFilter = setMaterialsSortFilter;
 
+(function addProfileBadgeStyles(){
+  if(document.getElementById("profile-badge-styles")) return;
+  const style=document.createElement("style");style.id="profile-badge-styles";
+  style.textContent=`.profile-badges{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;max-width:290px;margin:12px auto 0}.profile-medal{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:19px;background:linear-gradient(145deg,#fff,#e4efff);border:1px solid #ffffff;box-shadow:0 4px 12px rgba(27,91,157,.18)}.profile-badges-empty{font-size:11px;color:#71849a}`;
+  document.head.appendChild(style);
+})();
 function renderMaterialCard(material) {
   return `<div class="lesson-card">
     <strong>${escapeHtml(material.title)}</strong><br>
@@ -1118,6 +1124,13 @@ function renderMaterialCard(material) {
 }
 
 function renderCourseData() {
+  const badgeBox = document.getElementById("profile-badges");
+  if (badgeBox) {
+    const badges = cabinetData?.badges || [];
+    badgeBox.innerHTML = badges.length
+      ? badges.map(b => `<span class="profile-medal" title="${escapeHtml(b.title)}" aria-label="${escapeHtml(b.title)}">${escapeHtml(b.icon)}</span>`).join("")
+      : '<span class="profile-badges-empty">Медали появятся с первыми уроками</span>';
+  }
   if (!cabinetData) return;
   const course = getCurrentCourse();
   
