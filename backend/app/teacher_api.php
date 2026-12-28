@@ -113,12 +113,12 @@ function teacherApi(string $action,array $input): never {
                 GROUP BY s.id ORDER BY s.display_name LIMIT 1000');$q->execute();$adminStudents=$q->fetchAll();
             $adminTeachers=[];
             if($isOwnerAdmin){
-                $q=db()->prepare('SELECT t.id,t.display_name,t.legacy_login,t.role,t.is_active,a.account_type,
+                $q=db()->prepare('SELECT t.id,t.display_name,t.legacy_login,t.role,t.is_active,a.account_type,a.is_active AS account_active,
                     GROUP_CONCAT(DISTINCT c.name ORDER BY c.sort_order SEPARATOR ", ") AS courses
                     FROM teacher_profiles t LEFT JOIN auth_accounts a ON a.teacher_id=t.id
                     LEFT JOIN teacher_courses tc ON tc.teacher_id=t.id AND tc.is_active=1
                     LEFT JOIN course_catalog c ON c.id=tc.course_id AND c.is_active=1
-                    GROUP BY t.id,a.account_type ORDER BY t.display_name LIMIT 500');$q->execute();$adminTeachers=$q->fetchAll();
+                    GROUP BY t.id,a.account_type,a.is_active ORDER BY t.display_name LIMIT 500');$q->execute();$adminTeachers=$q->fetchAll();
             }
             jsonResponse(['success'=>true,'courses'=>$adminCourses,'students'=>$adminStudents,'teachers'=>$adminTeachers]);
         }
@@ -282,6 +282,46 @@ function teacherApi(string $action,array $input): never {
                 'temporaryPassword'=>$temporaryPassword,'mustChangePassword'=>true]);
         }
 
+
+        if($action==='teacher_admin_reset_teacher_password'){
+            if($teacher['account_type']!=='owner')jsonResponse(['success'=>false,'error'=>'Сбрасывать пароли преподавателей может только владелец.'],403);
+            $teacherId=trim((string)($input['teacherId']??''));
+            if($teacherId===''||$teacherId===(string)$teacher['teacher_id'])jsonResponse(['success'=>false,'error'=>'Выберите другого преподавателя.'],400);
+            $q=db()->prepare('SELECT a.id FROM auth_accounts a JOIN teacher_profiles t ON t.id=a.teacher_id
+                WHERE t.id=? AND t.role IN ("teacher","admin") AND a.account_type IN ("teacher","admin") AND a.is_active=1 AND t.is_active=1 LIMIT 1');
+            $q->execute([$teacherId]);$accountId=$q->fetchColumn();
+            if(!$accountId)jsonResponse(['success'=>false,'error'=>'Активный аккаунт преподавателя не найден.'],404);
+            $temporaryPassword=bin2hex(random_bytes(16));
+            db()->beginTransaction();
+            try{
+                db()->prepare('UPDATE auth_accounts SET password_hash=?,must_change_password=1,password_changed_at=NULL WHERE id=?')
+                    ->execute([password_hash($temporaryPassword,PASSWORD_DEFAULT),$accountId]);
+                db()->prepare('DELETE FROM auth_sessions WHERE account_id=?')->execute([$accountId]);
+                audit($actor,'admin.teacher_password_reset','teacher',$teacherId);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true,'temporaryPassword'=>$temporaryPassword,'mustChangePassword'=>true]);
+        }
+
+        if($action==='teacher_admin_set_teacher_active'){
+            if($teacher['account_type']!=='owner')jsonResponse(['success'=>false,'error'=>'Управлять аккаунтами преподавателей может только владелец.'],403);
+            $teacherId=trim((string)($input['teacherId']??''));$active=!empty($input['active'])?1:0;
+            if($teacherId===''||$teacherId===(string)$teacher['teacher_id'])jsonResponse(['success'=>false,'error'=>'Нельзя отключить собственный аккаунт.'],400);
+            $q=db()->prepare('SELECT t.id,a.id AS account_id FROM teacher_profiles t JOIN auth_accounts a ON a.teacher_id=t.id
+                WHERE t.id=? AND t.role IN ("teacher","admin") AND a.account_type IN ("teacher","admin") LIMIT 1');
+            $q->execute([$teacherId]);$target=$q->fetch();
+            if(!$target)jsonResponse(['success'=>false,'error'=>'Аккаунт преподавателя не найден.'],404);
+            db()->beginTransaction();
+            try{
+                db()->prepare('UPDATE teacher_profiles SET is_active=? WHERE id=?')->execute([$active,$teacherId]);
+                db()->prepare('UPDATE auth_accounts SET is_active=? WHERE id=?')->execute([$active,$target['account_id']]);
+                if(!$active)db()->prepare('DELETE FROM auth_sessions WHERE account_id=?')->execute([$target['account_id']]);
+                audit($actor,$active?'admin.teacher_restored':'admin.teacher_deactivated','teacher',$teacherId);
+                db()->commit();
+            }catch(Throwable $e){db()->rollBack();throw $e;}
+            jsonResponse(['success'=>true,'active'=>(bool)$active]);
+        }
+
         jsonResponse(['success'=>false,'error'=>'Неизвестное действие администратора.'],404);
     }
 
@@ -361,6 +401,63 @@ function teacherApi(string $action,array $input): never {
             ON DUPLICATE KEY UPDATE status="answered"')->execute([$id,$teacher['teacher_id']]);
         audit((string)$teacher['account_id'],'teacher.support_replied','support_message',$id);
         jsonResponse(['success'=>true]);
+    }
+
+    if($action==='teacher_get_booking_history'){
+        if(!$courseIds)jsonResponse(['success'=>true,'bookings'=>[]]);
+        $q=db()->prepare('SELECT se.id,se.student_id,se.course_id,se.starts_at,se.display_date_text,se.display_time_text,
+            se.title,se.source,se.source_id,se.status,s.legacy_id AS student_login,s.display_name,c.code AS course
+            FROM schedule_entries se JOIN student_profiles s ON s.id=se.student_id
+            JOIN course_catalog c ON c.id=se.course_id
+            WHERE se.course_id IN ('.placeholders(count($courseIds)).')
+            ORDER BY se.starts_at DESC LIMIT 1000');
+        $q->execute($courseIds);jsonResponse(['success'=>true,'bookings'=>$q->fetchAll()]);
+    }
+
+    if($action==='teacher_update_booking_status'){
+        $bookingId=trim((string)($input['bookingId']??''));$status=(string)($input['status']??'');
+        if($bookingId===''||!in_array($status,['booked','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте запись и статус.'],400);
+        $pdo=db();$pdo->beginTransaction();
+        try{
+            $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id,starts_at FROM schedule_entries WHERE id=? FOR UPDATE');
+            $q->execute([$bookingId]);$booking=$q->fetch();
+            if(!$booking||!in_array($booking['course_id'],$courseIds,true))throw new DomainException('Запись не найдена или нет доступа.');
+            $pdo->prepare('UPDATE schedule_entries SET status=? WHERE id=?')->execute([$status,$bookingId]);
+            if($booking['source']==='individual_slot'&&$booking['source_id']){
+                $slotStatus=$status==='cancelled'?'cancelled':($status==='missed'||strtotime((string)$booking['starts_at'])<time()?'completed':'booked');
+                $pdo->prepare('UPDATE individual_slots SET status=? WHERE id=?')->execute([$slotStatus,$booking['source_id']]);
+            }
+            if($booking['source']==='group_slot'&&$booking['source_id']&&$status==='cancelled'){
+                $pdo->prepare('DELETE FROM group_bookings WHERE group_slot_id=? AND student_id=?')->execute([$booking['source_id'],$booking['student_id']]);
+            }
+            audit((string)$teacher['account_id'],'teacher.booking_status_changed','schedule_entry',$bookingId,['status'=>$status]);
+            $pdo->commit();
+        }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
+        catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+        jsonResponse(['success'=>true,'status'=>$status]);
+    }
+
+    if($action==='teacher_delete_booking'){
+        $bookingId=trim((string)($input['bookingId']??''));
+        if($bookingId==='')jsonResponse(['success'=>false,'error'=>'Не выбрана запись.'],400);
+        $pdo=db();$pdo->beginTransaction();
+        try{
+            $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id FROM schedule_entries WHERE id=? FOR UPDATE');
+            $q->execute([$bookingId]);$booking=$q->fetch();
+            if(!$booking||!in_array($booking['course_id'],$courseIds,true))throw new DomainException('Запись не найдена или нет доступа.');
+            if($booking['source']==='individual_slot'&&$booking['source_id']){
+                $pdo->prepare('UPDATE individual_slots SET status="available",booked_by_student_id=NULL,booked_at=NULL WHERE id=?')
+                    ->execute([$booking['source_id']]);
+            }
+            if($booking['source']==='group_slot'&&$booking['source_id']){
+                $pdo->prepare('DELETE FROM group_bookings WHERE group_slot_id=? AND student_id=?')->execute([$booking['source_id'],$booking['student_id']]);
+            }
+            $pdo->prepare('DELETE FROM schedule_entries WHERE id=?')->execute([$bookingId]);
+            audit((string)$teacher['account_id'],'teacher.booking_deleted','schedule_entry',$bookingId,['source'=>$booking['source']]);
+            $pdo->commit();
+        }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
+        catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+        jsonResponse(['success'=>true,'deleted'=>true]);
     }
 
     if($action==='teacher_get_schedule'){
