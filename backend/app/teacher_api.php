@@ -414,7 +414,7 @@ function teacherApi(string $action,array $input): never {
         jsonResponse(['success'=>true,'teacher'=>['name'=>$teacher['display_name'],'role'=>$teacher['role'],'accountType'=>$teacher['account_type']],'courses'=>$courses,'counts'=>$counts]);
     }
 
-    if($action==='teacher_admin_assign_lesson'){
+    if($action==='teacher_assign_lesson_to_student'){
         $studentId=trim((string)($input['studentId']??''));$lessonId=trim((string)($input['lessonId']??''));
         if($studentId===''||$lessonId==='')jsonResponse(['success'=>false,'error'=>'Выберите ученика и урок.'],400);
         $q=db()->prepare('SELECT l.id,l.course_id FROM lessons l JOIN student_courses sc ON sc.course_id=l.course_id AND sc.student_id=? AND sc.status="active" WHERE l.id=? LIMIT 1');
