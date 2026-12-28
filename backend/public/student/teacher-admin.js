@@ -400,6 +400,14 @@ const teacherLegacyLoadTab = window.loadTab;
 window.loadTab = async function () {
   if (activeTab === "students") { await teacherRenderUnifiedStudents(); return; }
   await teacherLegacyLoadTab();
+  if (activeTab === "student-management") {
+    const root = document.getElementById("content");
+    const back = document.createElement("button");
+    back.type = "button"; back.textContent = "← Вернуться к ученикам";
+    back.style.marginBottom = "16px";
+    back.addEventListener("click", () => { activeTab = "students"; loadTab(); });
+    root.prepend(back);
+  }
 };
 
 async function teacherRenderUnifiedStudents() {
@@ -417,7 +425,7 @@ async function teacherRenderUnifiedStudents() {
       (students.length ? students.map(s => {
         const c = byId.get(s.id) || {};
         return '<button type="button" class="unified-student-row" data-open-student="' + esc(s.id) + '">' +
-          '<img src="default-avatar.svg" alt="" class="student-list-avatar">' +
+          '<img src="' + esc(c.avatar_url || "default-avatar.svg") + '" alt="" class="student-list-avatar">' +
           '<span class="student-row-main"><strong>' + esc(s.display_name) + '</strong><small>ID ' + esc(s.legacy_id) + ' · ' + esc(s.courses || "Предметы не назначены") + '</small></span>' +
           '<span class="student-row-stat"><small>Прогресс</small><b>' + esc(c.progress ?? "—") + (c.progress !== null && c.progress !== undefined ? "%" : "") + '</b></span>' +
           '<span class="student-row-stat"><small>Уровень</small><b>' + esc(c.level || "—") + '</b></span>' +
@@ -538,3 +546,40 @@ async function teacherOpenStudentCard(studentId) {
   } catch (e) { root.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
 }
 
+
+
+(function addStudentWorkspaceStyles(){
+  if(document.getElementById("student-workspace-styles")) return;
+  const style=document.createElement("style");style.id="student-workspace-styles";
+  style.textContent=`
+    .student-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+    .student-search{margin:12px 0 18px}.student-search input{width:100%;max-width:460px}
+    .unified-student-list{display:grid;gap:9px}
+    .unified-student-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:13px 15px;background:#fff;color:#193c5c;border:1px solid #e1edf9;border-radius:15px;box-shadow:0 4px 14px #204c7908}
+    .unified-student-row:hover{border-color:#9fc8f5;background:#fbfdff}
+    .student-list-avatar{width:48px;height:48px;object-fit:cover;border-radius:50%;background:#e8f0f8;flex:none}
+    .student-row-main{display:grid;gap:4px;flex:1;min-width:120px}.student-row-main small,.student-row-stat small{color:#71869a;font-size:12px}
+    .student-row-stat{display:grid;gap:4px;min-width:75px}.student-row-stat b{font-size:14px}
+    .student-row-arrow{font-size:25px;color:#8aa2b8}
+    .student-card-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}
+    .student-profile-head{display:flex;align-items:center;gap:20px;padding:22px;background:#fff;border:1px solid #e1edf9;border-radius:18px;margin-bottom:16px}
+    .student-profile-head>img{width:104px;height:104px;object-fit:cover;border-radius:50%;background:#e8f0f8;flex:none}
+    .student-profile-head h2{margin:0 0 7px}.student-profile-head p{margin:5px 0;color:#627d95}
+    .student-detail-section{background:#fff;border:1px solid #e1edf9;border-radius:18px;padding:20px;margin:14px 0}
+    .student-detail-section h3{margin:0 0 14px}
+    .student-detail-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+    .student-detail-stat{display:grid;gap:8px;padding:14px;border:1px solid #e5eef8;border-radius:13px;background:#fbfdff}
+    .student-detail-stat small,.student-detail-stat span{color:#71869a;font-size:13px}
+    .student-detail-stat strong{font-size:24px;color:#176fe5}
+    .student-detail-item{padding:12px 14px;border:1px solid #e5eef8;border-radius:12px;margin:9px 0;background:#fbfdff}
+    .student-detail-item p{margin:7px 0;white-space:pre-wrap}
+    .student-lesson-tools{margin-top:18px;padding:16px;border:1px dashed #cbdced;border-radius:14px;background:#f8fbff}
+    .student-lesson-tools h4{margin:10px 0}
+    .student-lesson-tools .admin-form{max-width:620px}
+    .student-lesson-tools .toolbar select{max-width:250px;min-width:140px}
+    .button-like{display:inline-flex;align-items:center;padding:10px 13px;border-radius:10px;background:#e6f1ff;color:#24547d;font-weight:700;cursor:pointer}
+    .unified-student-row[hidden]{display:none}
+    @media(max-width:700px){.unified-student-row{flex-wrap:wrap}.student-row-main{min-width:calc(100% - 70px)}.student-row-stat{padding-left:60px}.student-profile-head{align-items:flex-start;flex-direction:column}.student-profile-head>img{width:84px;height:84px}}
+  `;
+  document.head.appendChild(style);
+})();
