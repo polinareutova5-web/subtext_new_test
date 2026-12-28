@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Стандартная аватарка">
-<rect width="160" height="160" rx="80" fill="#e8f0f8"/>
-<circle cx="80" cy="59" r="29" fill="#9aafc4"/>
-<path d="M25 145c4-30 26-47 55-47s51 17 55 47" fill="#9aafc4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Аватар ученика">
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#edf5ff"/><stop offset="1" stop-color="#dcecff"/></linearGradient>
+</defs>
+<rect width="160" height="160" rx="80" fill="url(#bg)"/>
+<circle cx="31" cy="34" r="13" fill="#c6dcf5" opacity=".8"/>
+<circle cx="132" cy="119" r="19" fill="#c6dcf5" opacity=".65"/>
+<rect x="28" y="46" width="104" height="68" rx="17" fill="#ffffff" opacity=".78"/>
+<path d="M47 64h66M47 73h45" stroke="#b6cde6" stroke-width="4" stroke-linecap="round"/>
+<text x="80" y="91" text-anchor="middle" fill="#52789f" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing=".35">АВАТАР</text>
+<text x="80" y="103" text-anchor="middle" fill="#52789f" font-family="Arial,sans-serif" font-size="10" font-weight="700" letter-spacing=".15">УЧЕНИКА</text>
 </svg>
