@@ -149,7 +149,7 @@ function cabinetPayload(array $student, array $enrollments): array {
 
         $q=$pdo->prepare('SELECT se.*,c.code FROM schedule_entries se JOIN course_catalog c ON c.id=se.course_id WHERE se.student_id=? AND se.course_id IN ('.placeholders(count($courseIds)).') ORDER BY se.starts_at');
         $q->execute(array_merge([$student['student_id']],$courseIds));
-        foreach($q->fetchAll() as $entry)$schedule[]=['id'=>$entry['id'],'date'=>$entry['display_date_text'] ?: $entry['starts_at'],'time'=>$entry['display_time_text'] ?: '','title'=>$entry['title'] ?: 'Занятие','course'=>$entry['code'],'link'=>$entry['description'] ?? ''];
+        foreach($q->fetchAll() as $entry)$schedule[]=['id'=>$entry['id'],'date'=>$entry['display_date_text'] ?: $entry['starts_at'],'time'=>$entry['display_time_text'] ?: '','starts_at'=>$entry['starts_at'],'title'=>$entry['title'] ?: 'Занятие','course'=>$entry['code'],'link'=>$entry['description'] ?? '','status'=>$entry['status'] ?? 'booked','source'=>$entry['source'] ?? 'manual'];
     }
     $notifications=notificationList($student,$enrollments);
     $courses=array_values(array_unique(array_column($enrollments,'course_code')));
@@ -268,6 +268,14 @@ function runAction(string $action, array $input, array $student, array $enrollme
         }
         audit((string)$student['account_id'],'student.support_sent','support_message',$messageId,['email_sent'=>$emailSent]);
         jsonResponse(['success'=>true,'emailNotification'=>$emailSent?'sent':'failed']);
+    }
+    if($action==='get_booking_history') {
+        $q=$pdo->prepare('SELECT se.id,se.starts_at,se.display_date_text,se.display_time_text,se.title,se.status,
+            c.code AS course,c.name AS course_name
+            FROM schedule_entries se JOIN course_catalog c ON c.id=se.course_id
+            WHERE se.student_id=? ORDER BY se.starts_at DESC LIMIT 500');
+        $q->execute([$studentId]);
+        jsonResponse(['success'=>true,'bookings'=>$q->fetchAll()]);
     }
     if($action==='get_slots') {
         if(!$courseIds)jsonResponse(['success'=>true,'slots'=>[]]);
