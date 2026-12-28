@@ -469,9 +469,9 @@ function teacherApi(string $action,array $input): never {
     if($action==='teacher_review_homework'){
         $id=trim((string)($input['homeworkId']??''));$status=(string)($input['status']??'');$feedback=trim((string)($input['feedback']??''));
         if($id==='')jsonResponse(['success'=>false,'error'=>'Не выбрана работа.'],400);
-        $pdo=db();$pdo->beginTransaction();
+        $pdo=db();$pdo->beginTransaction();$deleteStoragePath=null;
         try{
-            $q=$pdo->prepare('SELECT id,student_id,course_id,status FROM homework_submissions WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
+            $q=$pdo->prepare('SELECT id,student_id,course_id,status,storage_path FROM homework_submissions WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
             if(!$row||!in_array($row['course_id'],$courseIds,true))throw new DomainException('Работа не найдена или нет доступа.');
             if($status==='Проверено'){
                 $lessonId=trim((string)($input['lessonId']??''));
@@ -490,6 +490,7 @@ function teacherApi(string $action,array $input): never {
                 if($row['status']==='Проверено')throw new DomainException('Принятое задание нельзя удалить из истории.');
                 $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=NULL,coins_awarded=0,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
                     ->execute([$status,$feedback!==''?$feedback:null,$id]);
+                if($status==='Удалено')$deleteStoragePath=(string)($row['storage_path']??'');
             }else{
                 throw new DomainException('Недопустимое действие с домашним заданием.');
             }
@@ -497,6 +498,11 @@ function teacherApi(string $action,array $input): never {
             $pdo->commit();
         }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],400);}
         catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+        if($deleteStoragePath!==''){
+            $root=appConfig()['homework_storage_path'];$base=$root!==''?realpath($root):false;
+            $file=$base?realpath(rtrim($root,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$deleteStoragePath):false;
+            if($base&&$file&&str_starts_with($file,$base.DIRECTORY_SEPARATOR)&&is_file($file))@unlink($file);
+        }
         jsonResponse(['success'=>true,'coinsAwarded'=>$status==='Проверено'?10:0]);
     }
 
