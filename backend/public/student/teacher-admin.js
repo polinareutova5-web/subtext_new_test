@@ -203,8 +203,8 @@ window.teacherChangeOrder = async function (id, current) {
 
 
 window.showAdminCredential = function (title, login, password) {
-  const target = document.getElementById("admin-result") || document.getElementById("student-management-result") || document.getElementById("content");
-  if (!target) { alert(title + "\\nЛогин: " + login + "\\nВременный пароль: " + password); return; }
+  const target = document.getElementById("student-reset-password") ? document.getElementById("content") : (document.getElementById("admin-result") || document.getElementById("student-management-result") || document.getElementById("content"));
+  if (!target) { alert(title + "\nЛогин: " + login + "\nВременный пароль: " + password); return; }
   const box = document.createElement("div");
   box.className = "credential-note";
   const heading = document.createElement("strong");
