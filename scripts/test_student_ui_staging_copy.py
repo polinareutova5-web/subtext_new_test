@@ -5,15 +5,15 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGING = ROOT / "backend" / "public" / "student"
 
 def normalize_markup(value: str) -> str:
-    value = re.sub(r"<script\\b[^>]*>.*?</script\\s*>", "", value, flags=re.I | re.S)
-    value = re.sub(r"<style\\b[^>]*>.*?</style\\s*>", "", value, flags=re.I | re.S)
-    value = re.sub(r">\\s+<", "><", value)
-    return re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"<script\b[^>]*>.*?</script\s*>", "", value, flags=re.I | re.S)
+    value = re.sub(r"<style\b[^>]*>.*?</style\s*>", "", value, flags=re.I | re.S)
+    value = re.sub(r">\s+<", "><", value)
+    return re.sub(r"\s+", " ", value).strip()
 
 def normalize_css(value: str) -> str:
-    value = re.sub(r"\\s*\\.avatar-edit-button \\{[^}]*\\}\\s*\\.avatar-edit-button:hover,\\.avatar-edit-button:focus-visible \\{[^}]*\\}\\s*\\.avatar-edit-status \\{[^}]*\\}", "", value)
-    value = re.sub(r"\\s+", " ", value)
-    return re.sub(r"}\\s*([.#])", r"} \\1", value).strip()
+    value = re.sub(r"\s*\.avatar-edit-button \{[^}]*\}\s*\.avatar-edit-button:hover,\.avatar-edit-button:focus-visible \{[^}]*\}\s*\.avatar-edit-status \{[^}]*\}", "", value)
+    value = re.sub(r"\s+", " ", value)
+    return re.sub(r"}\s*([.#])", r"} \1", value).strip()
 
 for name in ("index.html", "lk.html"):
     original = (ROOT / name).read_text(encoding="utf-8")
@@ -27,35 +27,35 @@ for name in ("index.html", "lk.html"):
         staged_markup = re.sub(r'<div style="text-align:center">.*?</div>', "", staged_markup, flags=re.S)
         staged_markup = re.sub(r'<button type="button" class="booking-history-toggle"[^>]*>История записей</button><div id="booking-history"[^>]*></div>', "", staged_markup)
     assert original_markup == staged_markup, f"{name}: non-script markup changed"
-    original_styles = re.findall(r"<style\\b[^>]*>(.*?)</style>", original, flags=re.I | re.S)
-    staged_styles = re.findall(r"<style\\b[^>]*>(.*?)</style>", staged, flags=re.I | re.S)
+    original_styles = re.findall(r"<style\b[^>]*>(.*?)</style>", original, flags=re.I | re.S)
+    staged_styles = re.findall(r"<style\b[^>]*>(.*?)</style>", staged, flags=re.I | re.S)
     assert [normalize_css(x) for x in original_styles] == [normalize_css(x) for x in staged_styles], f"{name}: CSS changed"
 
 original_js = (ROOT / "subtext.js").read_text(encoding="utf-8")
 staged_js = (STAGING / "subtext.js").read_text(encoding="utf-8")
 staged_js = staged_js.replace("// PHP API supplies normalized schedule rows; prefer them over the", "// New Supabase API supplies normalized schedule rows; prefer them over the")
-staged_js = staged_js.replace('  if (sectionId === "submission") loadHomeworkHistory();\\n', "")
-staged_js = staged_js.replace('    loadHomeworkHistory();\\n  } catch (err) {', '  } catch (err) {')
-history_start = staged_js.find("\\nasync function loadHomeworkHistory()")
-history_end = staged_js.find("\\n// ================= СЛОТЫ", history_start)
+staged_js = staged_js.replace('  if (sectionId === "submission") loadHomeworkHistory();\n', "")
+staged_js = staged_js.replace('    loadHomeworkHistory();\n  } catch (err) {', '  } catch (err) {')
+history_start = staged_js.find("\nasync function loadHomeworkHistory()")
+history_end = staged_js.find("\n// ================= СЛОТЫ", history_start)
 if history_start >= 0 and history_end > history_start:
     staged_js = staged_js[:history_start] + staged_js[history_end:]
 
 # These are intentional PHP-staging-only additions; their presence is asserted below.
 staged_js = staged_js.replace("по школе — ${escapeHtml(courseLabel)}", "по школе · ${escapeHtml(courseLabel)}")
 staged_js = staged_js.replace("`${escapeHtml(rankText)} — ${escapeHtml(courseLabel)}`", "`${escapeHtml(rankText)} · ${escapeHtml(courseLabel)}`")
-staged_js = staged_js.replace('          status: String(entry.status || "booked")\\n', "")
-staged_js = staged_js.replace('          link: String(entry.link || entry.description || "").trim(),\\n        };', '          link: String(entry.link || entry.description || "").trim()\\n        };')
-staged_js = staged_js.replace('    ...(item.status === "cancelled" ? { backgroundColor: "#d92d20", borderColor: "#b42318" } : {}),\\n    ...(item.status === "missed" ? { backgroundColor: "#b54708", borderColor: "#93370d" } : {})\\n', "")
+staged_js = staged_js.replace('          status: String(entry.status || "booked")\n', "")
+staged_js = staged_js.replace('          link: String(entry.link || entry.description || "").trim(),\n        };', '          link: String(entry.link || entry.description || "").trim()\n        };')
+staged_js = staged_js.replace('    ...(item.status === "cancelled" ? { backgroundColor: "#d92d20", borderColor: "#b42318" } : {}),\n    ...(item.status === "missed" ? { backgroundColor: "#b54708", borderColor: "#93370d" } : {})\n', "")
 staged_js = staged_js.replace('        <span class="upcoming-mark" style="${item.status === "cancelled" ? "background:#d92d20" : ""}"></span>', '        <span class="upcoming-mark"></span>')
-staged_js = staged_js.replace('        ${item.status === "cancelled" ? \'<span style="color:#b42318;font-weight:700">Отменено</span>\' : ""}\\n', "")
+staged_js = staged_js.replace('        ${item.status === "cancelled" ? \'<span style="color:#b42318;font-weight:700">Отменено</span>\' : ""}\n', "")
 staged_js = staged_js.replace(' && item.status !== "cancelled" && item.status !== "missed"', "")
-staged_js = staged_js.replace('    start: item.startDate,\\n  }));', '    start: item.startDate\\n  }));')
-new_feature_start = staged_js.find("\\nasync function toggleBookingHistory()")
-new_feature_end = staged_js.find("\\nfunction renderProgress(progress)", new_feature_start)
+staged_js = staged_js.replace('    start: item.startDate,\n  }));', '    start: item.startDate\n  }));')
+new_feature_start = staged_js.find("\nasync function toggleBookingHistory()")
+new_feature_end = staged_js.find("\nfunction renderProgress(progress)", new_feature_start)
 if new_feature_start >= 0 and new_feature_end > new_feature_start:
     staged_js = staged_js[:new_feature_start] + staged_js[new_feature_end:]
-staged_js = staged_js.replace("\\n\\nfunction renderProgress(progress)", "\\nfunction renderProgress(progress)")
+staged_js = staged_js.replace("\n\nfunction renderProgress(progress)", "\nfunction renderProgress(progress)")
 
 marker = "function escapeHtml"
 load_marker = "// ================= LOAD DATA ================="
