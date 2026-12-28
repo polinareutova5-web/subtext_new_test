@@ -8,7 +8,7 @@ try{
  $id=trim((string)($_GET['id']??''));
  if($id===''){http_response_code(400);exit('Missing file id');}
  $q=db()->prepare('SELECT h.storage_path,h.file_name,h.student_id,h.status FROM homework_submissions h WHERE h.id=? LIMIT 1');$q->execute([$id]);$row=$q->fetch();
- if(!$row||$row['student_id']!==$student['student_id']||$row['status']!=='Проверено'){http_response_code(404);exit('File not found');}
+ if(!$row||$row['student_id']!==$student['student_id']||$row['status']==='Удалено'){http_response_code(404);exit('File not found');}
  $root=appConfig()['homework_storage_path'];$relative=(string)($row['storage_path']??'');
  if($root===''||$relative===''||str_contains($relative,'..')||str_starts_with($relative,'/')||str_contains($relative,'\\')){http_response_code(404);exit('File not found');}
  $base=realpath($root);$path=realpath(rtrim($root,DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.$relative);
