@@ -918,7 +918,7 @@ if (lessonLinkEl) {
     renderScheduleSummary();
 
     const avatarImg = document.getElementById("avatar-img");
-    if (avatarImg) avatarImg.src = u.avatarUrl || "https://via.placeholder.com/120/2e7d32/FFFFFF?text=👤";
+    if (avatarImg) avatarImg.src = u.avatarUrl || "default-avatar.svg";
 
     renderCourseTabs();
     renderCourseData();
