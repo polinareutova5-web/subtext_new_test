@@ -499,8 +499,8 @@ button:hover {box-shadow:0 22px 45px rgba(22,119,255,.38)}
 const STUDENT_AUTH_URL = "../api/index.php";
 
 function getCsrfToken() {
-  const item = document.cookie.split("; ").find(part => part.startsWith("subtext_csrf="));
-  return item ? decodeURIComponent(item.slice("subtext_csrf=".length)) : "";
+  const item = document.cookie.split("; ").find(part => part.startsWith("subtext_student_csrf="));
+  return item ? decodeURIComponent(item.slice("subtext_student_csrf=".length)) : "";
 }
 let isOn = false;
 const root = document.documentElement;
