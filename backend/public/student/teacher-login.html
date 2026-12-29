@@ -515,7 +515,7 @@ button:hover {box-shadow:0 22px 44px rgba(22,119,255,.36)}
 <button type="button" onclick="saveTeacherPassword()">Сохранить пароль</button></div>
 <script>
 const API_URL = "../api/index.php";
-function getCsrfToken(){const item=document.cookie.split("; ").find(p=>p.startsWith("subtext_csrf="));return item?decodeURIComponent(item.slice("subtext_csrf=".length)):"";}
+function getCsrfToken(){const item=document.cookie.split("; ").find(p=>p.startsWith("subtext_teacher_csrf="));return item?decodeURIComponent(item.slice("subtext_teacher_csrf=".length)):"";}
 async function handleLogin(){
  const login=document.getElementById("login").value.trim();
  const password=document.getElementById("password").value;
