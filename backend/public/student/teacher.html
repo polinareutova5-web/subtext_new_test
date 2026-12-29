@@ -38,7 +38,7 @@
 </main>
 <script>
 const API="../api/index.php";let activeTab="students";let me=null;
-function csrf(){const x=document.cookie.split("; ").find(v=>v.startsWith("subtext_csrf="));return x?decodeURIComponent(x.slice(13)):"";}
+function csrf(){const x=document.cookie.split("; ").find(v=>v.startsWith("subtext_teacher_csrf="));return x?decodeURIComponent(x.slice("subtext_teacher_csrf=".length)):"";}
 async function api(action,data={}){const r=await fetch(API,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf()},body:JSON.stringify({action,...data})});const d=await r.json();if(r.status===401){location.href="teacher-login.html";throw new Error("Требуется войти заново.");}if(!r.ok||!d.success)throw new Error(d.error||"Ошибка запроса");return d;}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function logout(){api("teacher_logout").finally(()=>location.href="teacher-login.html");}
