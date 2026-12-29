@@ -138,8 +138,13 @@ function uuid(): string {
     return substr($h,0,8).'-'.substr($h,8,4).'-'.substr($h,12,4).'-'.substr($h,16,4).'-'.substr($h,20);
 }
 
-function setSessionCookie(string $token, int $expires): void {
-    setcookie('subtext_session', $token, [
+function sessionCookieNames(string $accountType): array {
+    return $accountType === 'teacher' ? ['subtext_teacher_session', 'subtext_teacher_csrf'] : ['subtext_student_session', 'subtext_student_csrf'];
+}
+
+function setSessionCookie(string $token, int $expires, string $accountType = 'student'): void {
+    [$sessionCookie] = sessionCookieNames($accountType);
+    setcookie($sessionCookie, $token, [
         'expires' => $expires,
         'path' => '/',
         'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
@@ -148,8 +153,9 @@ function setSessionCookie(string $token, int $expires): void {
     ]);
 }
 
-function setCsrfCookie(string $token, int $expires): void {
-    setcookie('subtext_csrf', $token, [
+function setCsrfCookie(string $token, int $expires, string $accountType = 'student'): void {
+    [, $csrfCookie] = sessionCookieNames($accountType);
+    setcookie($csrfCookie, $token, [
         'expires' => $expires,
         'path' => '/',
         'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
@@ -158,25 +164,27 @@ function setCsrfCookie(string $token, int $expires): void {
     ]);
 }
 
-function refreshActiveSession(string $token): void {
+function refreshActiveSession(string $token, string $accountType = 'student'): void {
     $expires=time()+appConfig()['session_ttl_hours']*3600;
     $tokenHash=hash('sha256',$token);
     db()->prepare('UPDATE auth_sessions SET last_seen_at=UTC_TIMESTAMP(6),expires_at=FROM_UNIXTIME(?) WHERE token_hash=?')
         ->execute([$expires,$tokenHash]);
-    setSessionCookie($token,$expires);
-    $csrf=(string)($_COOKIE['subtext_csrf'] ?? '');
-    if($csrf!=='')setCsrfCookie($csrf,$expires);
+    setSessionCookie($token,$expires,$accountType);
+    [, $csrfCookie] = sessionCookieNames($accountType);
+    $csrf=(string)($_COOKIE[$csrfCookie] ?? '');
+    if($csrf!=='')setCsrfCookie($csrf,$expires,$accountType);
 }
 
-function clearSessionCookie(): void {
-    setcookie('subtext_session', '', [
+function clearSessionCookie(string $accountType = 'student'): void {
+    [$sessionCookie, $csrfCookie] = sessionCookieNames($accountType);
+    setcookie($sessionCookie, '', [
         'expires' => time() - 3600,
         'path' => '/',
         'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
-    setcookie('subtext_csrf', '', [
+    setcookie($csrfCookie, '', [
         'expires' => time() - 3600,
         'path' => '/',
         'secure' => (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off'),
@@ -195,7 +203,7 @@ function loginHash(string $login): string {
 }
 
 function currentStudent(bool $allowPasswordChange = false): array {
-    $token = (string)($_COOKIE['subtext_session'] ?? '');
+    $token = (string)($_COOKIE['subtext_student_session'] ?? '');
     if (strlen($token) < 40) jsonResponse(['success' => false, 'error' => 'Требуется войти в аккаунт.'], 401);
     $stmt = db()->prepare(
         'SELECT a.id AS account_id, a.must_change_password, a.account_type, x.csrf_hash, s.id AS student_id,
@@ -211,12 +219,12 @@ function currentStudent(bool $allowPasswordChange = false): array {
     $stmt->execute([hash('sha256', $token)]);
     $student = $stmt->fetch();
     if (!$student) {
-        clearSessionCookie();
+        clearSessionCookie('student');
         jsonResponse(['success' => false, 'error' => 'Сессия завершилась. Войдите снова.'], 401);
     }
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $headerToken = (string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-        $cookieToken = (string)($_COOKIE['subtext_csrf'] ?? '');
+        $cookieToken = (string)($_COOKIE['subtext_student_csrf'] ?? '');
         if ($headerToken === '' || $cookieToken === '' || !hash_equals($cookieToken, $headerToken) || !hash_equals((string)$student['csrf_hash'], hash('sha256', $headerToken))) {
             jsonResponse(['success' => false, 'error' => 'Проверка безопасности не пройдена. Обновите страницу.'], 419);
         }
@@ -224,7 +232,7 @@ function currentStudent(bool $allowPasswordChange = false): array {
     if (!$allowPasswordChange && (int)$student['must_change_password'] === 1) {
         jsonResponse(['success' => false, 'error' => 'Сначала установите постоянный пароль.'], 403);
     }
-    refreshActiveSession($token);
+    refreshActiveSession($token, 'student');
     return $student;
 }
 
