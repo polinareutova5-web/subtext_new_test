@@ -3,15 +3,15 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../app/bootstrap.php';
 require_once __DIR__ . '/../../app/teacher_api.php';
 
-function issueSession(string $accountId): void {
+function issueSession(string $accountId, string $accountType = 'student'): void {
     $token = bin2hex(random_bytes(32));
     $csrf = bin2hex(random_bytes(32));
     $expires = time() + appConfig()['session_ttl_hours'] * 3600;
     db()->prepare('DELETE FROM auth_sessions WHERE account_id=? OR expires_at<=UTC_TIMESTAMP(6)')->execute([$accountId]);
     db()->prepare('INSERT INTO auth_sessions(id,account_id,token_hash,csrf_hash,expires_at) VALUES(?,?,?,?,FROM_UNIXTIME(?))')
         ->execute([uuid(), $accountId, hash('sha256', $token), hash('sha256', $csrf), $expires]);
-    setSessionCookie($token, $expires);
-    setCsrfCookie($csrf, $expires);
+    setSessionCookie($token, $expires, $accountType);
+    setCsrfCookie($csrf, $expires, $accountType);
 }
 
 function throttleLogin(string $login): bool {
@@ -91,11 +91,11 @@ function changeStudentPassword(array $input): never {
 }
 
 function logoutStudent(): never {
-    $token = (string)($_COOKIE['subtext_session'] ?? '');
+    $token = (string)($_COOKIE['subtext_student_session'] ?? '');
     if ($token !== '') {
         db()->prepare('DELETE FROM auth_sessions WHERE token_hash=?')->execute([hash('sha256', $token)]);
     }
-    clearSessionCookie();
+    clearSessionCookie('student');
     jsonResponse(['success'=>true]);
 }
 
