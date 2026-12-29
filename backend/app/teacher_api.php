@@ -6,11 +6,11 @@ declare(strict_types=1);
  * Platform administration remains restricted to owner/admin accounts; identities are always session-derived.
  */
 function teacherIssueSession(string $accountId): void {
-    issueSession($accountId);
+    issueSession($accountId, 'teacher');
 }
 
 function currentTeacher(bool $allowPasswordChange = false): array {
-    $token=(string)($_COOKIE['subtext_session'] ?? '');
+    $token=(string)($_COOKIE['subtext_teacher_session'] ?? '');
     if(strlen($token)<40) jsonResponse(['success'=>false,'error'=>'Требуется войти в аккаунт преподавателя.'],401);
     $q=db()->prepare('SELECT a.id AS account_id,a.account_type,a.must_change_password,a.is_active,
         t.id AS teacher_id,t.display_name,t.role,t.is_active AS teacher_active,x.csrf_hash
@@ -19,10 +19,10 @@ function currentTeacher(bool $allowPasswordChange = false): array {
         WHERE x.token_hash=? AND x.expires_at>UTC_TIMESTAMP(6)
           AND a.account_type IN ("teacher","admin","owner") AND a.is_active=1 AND t.is_active=1 LIMIT 1');
     $q->execute([hash('sha256',$token)]);$teacher=$q->fetch();
-    if(!$teacher){clearSessionCookie();jsonResponse(['success'=>false,'error'=>'Сессия завершилась. Войдите снова.'],401);}
+    if(!$teacher){clearSessionCookie('teacher');jsonResponse(['success'=>false,'error'=>'Сессия завершилась. Войдите снова.'],401);}
     if(($_SERVER['REQUEST_METHOD'] ?? 'GET')==='POST'){
         $header=(string)($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
-        $cookie=(string)($_COOKIE['subtext_csrf'] ?? '');
+        $cookie=(string)($_COOKIE['subtext_teacher_csrf'] ?? '');
         if($header===''||$cookie===''||!hash_equals($cookie,$header)||!hash_equals((string)$teacher['csrf_hash'],hash('sha256',$header))){
             jsonResponse(['success'=>false,'error'=>'Проверка безопасности не пройдена. Обновите страницу.'],419);
         }
@@ -30,7 +30,7 @@ function currentTeacher(bool $allowPasswordChange = false): array {
     if(!$allowPasswordChange&&(int)$teacher['must_change_password']===1){
         jsonResponse(['success'=>false,'error'=>'Сначала установите постоянный пароль.'],403);
     }
-    refreshActiveSession($token);
+    refreshActiveSession($token, 'teacher');
     return $teacher;
 }
 
@@ -51,9 +51,9 @@ function teacherCourseScope(array $teacher, string $requestedCode=''): array {
 }
 
 function teacherLogout(): never {
-    $token=(string)($_COOKIE['subtext_session'] ?? '');
+    $token=(string)($_COOKIE['subtext_teacher_session'] ?? '');
     if($token!=='')db()->prepare('DELETE FROM auth_sessions WHERE token_hash=?')->execute([hash('sha256',$token)]);
-    clearSessionCookie();jsonResponse(['success'=>true]);
+    clearSessionCookie('teacher');jsonResponse(['success'=>true]);
 }
 
 function teacherApi(string $action,array $input): never {
