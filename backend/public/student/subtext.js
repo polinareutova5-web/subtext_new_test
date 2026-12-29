@@ -33,8 +33,8 @@ function buildUrl(params = {}) {
 }
 
 function readCsrfCookie() {
-  const item = document.cookie.split("; ").find(part => part.startsWith("subtext_csrf="));
-  return item ? decodeURIComponent(item.slice("subtext_csrf=".length)) : "";
+  const item = document.cookie.split("; ").find(part => part.startsWith("subtext_student_csrf="));
+  return item ? decodeURIComponent(item.slice("subtext_student_csrf=".length)) : "";
 }
 
 async function authorizedFetch(url, options = {}) {
