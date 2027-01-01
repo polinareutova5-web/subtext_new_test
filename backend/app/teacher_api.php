@@ -864,7 +864,7 @@ function teacherApi(string $action,array $input): never {
             FROM individual_slots i JOIN course_catalog c ON c.id=i.course_id
             LEFT JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id AND se.status IN ("booked","completed")
             LEFT JOIN student_profiles s ON s.id=COALESCE(i.booked_by_student_id,se.student_id)
-            WHERE '.$filter.' AND i.status IN ("available","booked","completed") AND (i.status<>"completed" OR se.status="completed") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
+            WHERE i.course_id IN ('.placeholders(count($courseIds)).') AND i.status IN ("available","booked") AND (se.status IS NULL OR se.status="booked") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
         $manualQuery=db()->prepare('SELECT se.id,se.display_date_text AS legacy_date_text,se.display_time_text AS legacy_time_text,se.starts_at,se.status,NULL AS contact,s.legacy_id AS student_id,s.id AS student_profile_id,s.display_name,c.code AS course,se.source,se.id AS booking_id
             FROM schedule_entries se JOIN student_profiles s ON s.id=se.student_id JOIN course_catalog c ON c.id=se.course_id
             WHERE '.$filter.' AND se.source="manual" AND se.status="booked" AND se.starts_at>=UTC_TIMESTAMP(6) ORDER BY se.starts_at LIMIT 500');
