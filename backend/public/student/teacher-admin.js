@@ -162,8 +162,8 @@ window.teacherRenderScheduleCalendar = async function(root) {
   const pad=n=>String(n).padStart(2,"0");
   const keyOf=(raw,fallback)=>{
     const value=String(raw||"").trim();
-    let m=value.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/); if(m)return value;
-    m=value.match(/^(\\d{1,2})[.\\/-](\\d{1,2})[.\\/-](\\d{4})$/); if(m)return m[3]+"-"+pad(m[2])+"-"+pad(m[1]);
+    let m=value.match(/^(\d{4})-(\d{2})-(\d{2})$/); if(m)return value;
+    m=value.match(/^(\d{1,2})[.-](\d{1,2})[.-](\d{4})$/); if(m)return m[3]+"-"+pad(m[2])+"-"+pad(m[1]);
     const dt=fallback?new Date(String(fallback).replace(" ","T")+"Z"):new Date(value);
     if(Number.isNaN(dt.getTime()))return "";
     const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(dt);
