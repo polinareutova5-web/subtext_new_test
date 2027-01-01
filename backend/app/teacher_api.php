@@ -97,7 +97,7 @@ function teacherApi(string $action,array $input): never {
     // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
         $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
-            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_homework_lesson','teacher_admin_set_badge'];
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_homework_lesson','teacher_admin_update_booking','teacher_admin_delete_booking','teacher_admin_set_badge'];
         $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
         if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
             jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
@@ -162,6 +162,28 @@ function teacherApi(string $action,array $input): never {
                 db()->prepare('DELETE FROM student_badges WHERE student_id=? AND badge_key=?')->execute([$studentId,$badgeKey]);
             }
             audit($actor,'teacher.student_badge_updated','student',$studentId,['badge_key'=>$badgeKey,'enabled'=>$enabled]);
+            jsonResponse(['success'=>true]);
+        }
+
+        if($action==='teacher_admin_update_booking'){
+            $bookingId=trim((string)($input['bookingId']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));$status=trim((string)($input['status']??''));
+            if($bookingId===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||!in_array($status,['booked','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте дату, время и статус записи.'],400);
+            $q=db()->prepare('SELECT se.id,se.course_id FROM schedule_entries se WHERE se.id=? AND se.student_id=? LIMIT 1');$q->execute([$bookingId,$studentId]);$booking=$q->fetch();
+            if(!$booking||!in_array($booking['course_id'],$courseIdsForStudent,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
+            $zone=new DateTimeZone(appConfig()['timezone']??'Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
+            if(!$dt||$dt->format('Y-m-d H:i')!==$date.' '.$time)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
+            db()->prepare('UPDATE schedule_entries SET starts_at=?,display_date_text=?,display_time_text=?,status=? WHERE id=? AND student_id=?')
+                ->execute([$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),$dt->format('d.m.Y'),$time,$status,$bookingId,$studentId]);
+            audit($actor,'teacher.student_booking_updated','schedule_entry',$bookingId,['status'=>$status]);
+            jsonResponse(['success'=>true]);
+        }
+        if($action==='teacher_admin_delete_booking'){
+            $bookingId=trim((string)($input['bookingId']??''));
+            if($bookingId==='')jsonResponse(['success'=>false,'error'=>'Не выбрана запись.'],400);
+            $q=db()->prepare('DELETE FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($courseIdsForStudent)).')');
+            $q->execute(array_merge([$bookingId,$studentId],$courseIdsForStudent));
+            if(!$q->rowCount())jsonResponse(['success'=>false,'error'=>'Запись не найдена.'],404);
+            audit($actor,'teacher.student_booking_deleted','schedule_entry',$bookingId);
             jsonResponse(['success'=>true]);
         }
 
