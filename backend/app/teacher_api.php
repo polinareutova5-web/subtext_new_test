@@ -723,7 +723,7 @@ function teacherApi(string $action,array $input): never {
             LEFT JOIN course_catalog c ON c.id=n.course_id
             LEFT JOIN notification_recipients nr ON nr.notification_id=n.id
             LEFT JOIN student_profiles s ON s.id=nr.student_id
-            GROUP BY n.id,c.name
+            GROUP BY n.id,n.course_id,n.title,n.body,n.sound,n.created_at,c.name
             ORDER BY n.created_at DESC LIMIT 100');
         $q->execute();$rows=$q->fetchAll();
         foreach($rows as &$row){
