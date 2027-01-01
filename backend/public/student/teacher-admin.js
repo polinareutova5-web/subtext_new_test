@@ -754,12 +754,12 @@ async function teacherOpenStudentCard(studentId) {
     .student-badges-admin{margin-top:14px;padding:12px 14px;border:1px solid #dce8f8;border-radius:16px;background:linear-gradient(135deg,#f8fbff,#edf5ff);max-width:560px}.student-badge-controls{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.student-badge-controls label{display:flex;align-items:center;gap:6px;font-size:13px}.student-badge-strip{display:flex;gap:7px;flex-wrap:wrap}.student-badge-strip span{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:linear-gradient(145deg,#fff,#e4efff);box-shadow:0 3px 9px #1c579022;font-size:18px}.student-list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
     .student-search{margin:12px 0 18px}.student-search input{width:100%;max-width:460px}
     .unified-student-list{display:grid;gap:9px}
-    .unified-student-row{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:13px 15px;background:#fff;color:#193c5c;border:1px solid #e1edf9;border-radius:15px;box-shadow:0 4px 14px #204c7908}
-    .unified-student-row:hover{border-color:#9fc8f5;background:#fbfdff}
-    .student-list-avatar{width:48px;height:48px;object-fit:cover;border-radius:50%;background:#e8f0f8;flex:none}
-    .student-row-main{display:grid;gap:4px;flex:1;min-width:120px}.student-row-main small,.student-row-stat small{color:#71869a;font-size:12px}
-    .student-row-stat{display:grid;gap:4px;min-width:75px}.student-row-stat b{font-size:14px}
-    .student-row-arrow{font-size:25px;color:#8aa2b8}
+    .unified-student-row{display:grid;grid-template-columns:48px minmax(160px,1fr) repeat(3,minmax(76px,auto)) 18px;align-items:center;gap:14px;width:100%;text-align:left;padding:15px 18px;background:linear-gradient(120deg,#fff,#fbfdff);color:#29465e;border:1px solid #e6edf3;border-radius:16px;box-shadow:0 3px 12px rgba(32,76,121,.045)}
+    .unified-student-row:hover{border-color:#b9d1e3;background:#fafdff}
+    .student-list-avatar{width:44px;height:44px;object-fit:cover;border-radius:13px;background:#e8f0f8;flex:none}
+    .student-row-main{display:grid;gap:4px;min-width:120px}.student-row-main strong{font-size:15px;color:#213e55}.student-row-main small,.student-row-stat small{color:#71869a;font-size:12px;line-height:1.45}
+    .student-row-stat{display:grid;gap:4px;min-width:0;padding:7px 10px;border-radius:10px;background:#f4f7fa;text-align:center}.student-row-stat b{font-size:14px;color:#31536d}
+    .student-row-arrow{font-size:23px;color:#8aa2b8}
     .student-card-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:16px}
     #content button:not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):not(.danger){position:relative;overflow:hidden;background:linear-gradient(135deg,#176fe5 0%,#399be9 42%,#8b8ce8 100%);color:#fff;border:1px solid #ffffff80;box-shadow:inset 0 1px 0 #ffffff66,0 5px 15px #2469a326}
     #content button:not(.student-edit-icon):not(.student-inline-cancel):not(.student-subtle-link):not(.danger)::after{content:"";position:absolute;inset:-50% auto -50% -60%;width:34%;transform:skewX(-22deg);background:linear-gradient(90deg,transparent,#ffffffa8,transparent);transition:left .65s ease;pointer-events:none}
