@@ -1323,32 +1323,19 @@ async function submitHomework(event) {
       if(!result.success)throw new Error("Файл «"+file.name+"»: "+(result.error||"не удалось отправить."));
       sent++;
     }
-    status.textContent="Готово! Отправлено файлов: "+sent+". Каждый файл отображается отдельной записью в истории.";
+    status.textContent="Готово! Отправлено файлов: "+sent+". Файлы отправлены преподавателю.";
     form.reset();
     const fileNameEl=document.getElementById("homework-file-name");if(fileNameEl)fileNameEl.textContent="";
     renderHomeworkCourseOptions();
     loadHomeworkHistory();
   } catch(err) {
     console.error(err);
-    status.textContent="Отправлено файлов: "+sent+". "+(err.message||"Ошибка при отправке. Остальные файлы можно отправить повторно.");
+    status.textContent="Отправлено файлов: "+sent+". "+(err.message||"Ошибка при отправке. Остальные файлы можно отправить позже.");
     loadHomeworkHistory();
   } finally {button.disabled=false;}
 }
 window.submitHomework = submitHomework;
 
-async function loadHomeworkHistory() {
-  const root=document.getElementById("homework-history-list");
-  if(!root||!userId)return;
-  root.innerHTML='<p class="muted">Загружаем историю…</p>';
-  try {
-    const response=await authorizedFetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"get_homework_history",userId})});
-    const data=await response.json();
-    if(!response.ok||!data.success)throw new Error(data.error||"Не удалось загрузить историю.");
-    root.innerHTML=data.homework.length?data.homework.map(item=>'<article class="homework-history-item"><div class="homework-history-head"><strong>'+escapeHtml(getCourseLabel(item.course))+' · урок '+escapeHtml(item.lesson_number)+'</strong><span class="homework-history-status">'+escapeHtml(item.status)+'</span></div><p>'+escapeHtml(item.comment||"Комментарий не добавлен.")+'</p>'+(item.file_name?'<p class="muted">Файл: '+escapeHtml(item.file_name)+(item.status==="Проверено"?' · <a href="../api/student-homework-file.php?id='+encodeURIComponent(item.id)+'" target="_blank" rel="noopener">Открыть файл</a>':'')+'</p>':'')+(item.teacher_feedback?'<div class="homework-feedback"><strong>Комментарий преподавателя:</strong><p>'+escapeHtml(item.teacher_feedback)+'</p></div>':'')+'<small class="muted">'+escapeHtml(item.submitted_at||"")+'</small></article>').join(""):'<p class="muted">Вы ещё не отправляли домашние задания.</p>';
-  } catch(error){root.innerHTML='<p class="muted">'+escapeHtml(error.message)+'</p>';}
-}
-window.loadHomeworkHistory = loadHomeworkHistory;
-window.loadHomeworkHistory = loadHomeworkHistory;
 
 
 // ================= СЛОТЫ =================
