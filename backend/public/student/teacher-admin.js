@@ -662,27 +662,34 @@ async function teacherOpenStudentCard(studentId) {
       if (!wrapper || !valueElement || wrapper.querySelector("form")) return;
       valueElement.hidden = true;
       button.hidden = true;
-      const form = document.createElement("form");
+      const form = document.createElement("div");
       form.className = "student-inline-form";
       const inputType = type === "url" ? "text" : type;
-      form.innerHTML = '<input class="student-inline-input" type="' + inputType + '"' + (type === "url" ? ' inputmode="url" placeholder="https://…"' : '') + ' value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="submit" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button>';
+      form.innerHTML = '<input class="student-inline-input" type="' + inputType + '"' + (type === "url" ? ' inputmode="url" placeholder="https://…"' : '') + ' value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="button" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button>';
       wrapper.appendChild(form);
       const input = form.querySelector("input");
+      const cancel = form.querySelector(".student-inline-cancel");
+      const submit = form.querySelector(".student-inline-save");
       input.focus(); input.select?.();
-      form.querySelector(".student-inline-cancel").addEventListener("click", () => {
+      cancel.addEventListener("click", () => {
         form.remove();
         valueElement.hidden = false;
         button.hidden = false;
       });
-      form.addEventListener("submit", async event => {
-        event.preventDefault();
-        const submit = form.querySelector('[type="submit"]'); submit.disabled = true; submit.textContent = "Сохраняем…";
+      const saveValue = async () => {
+        if (submit.disabled) return;
+        submit.disabled = true; submit.textContent = "Сохраняем…";
         try {
           let nextValue = input.value.trim();
           if (type === "url" && nextValue && !/^https?:\/\//i.test(nextValue)) nextValue = "https://" + nextValue;
           await save(nextValue);
           await teacherOpenStudentCard(studentId);
         } catch (e) { submit.disabled = false; submit.textContent = "Сохранить"; alert(e.message); }
+      };
+      submit.addEventListener("click", saveValue);
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter") { event.preventDefault(); saveValue(); }
+        if (event.key === "Escape") { event.preventDefault(); cancel.click(); }
       });
     };
     const updateStudent = async patch => api("teacher_admin_update_student", {
