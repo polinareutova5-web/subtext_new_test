@@ -700,7 +700,7 @@ function renderNextLesson() {
 
   // Ссылка та же, что выводится в разделе «Расписание».
   // Кнопку показываем только если ссылка действительно заполнена.
-  const lessonLink = String(lesson.link || "").trim();
+  const lessonLink = String(lesson.link || cabinetData?.user?.link || "").trim();
   if (lessonLink) {
     rows.push(`<a href="${escapeAttr(lessonLink)}" target="_blank" rel="noopener" class="lesson-btn next-lesson-join-btn">Подключиться к занятию</a>`);
   }
@@ -833,6 +833,10 @@ function showSection(sectionId) {
   if (el) el.classList.remove("hidden");
   if (sectionId === "schedule") {
     loadSlots();
+  }
+  // Календарь расположен в профиле. После возврата из другой вкладки
+  // FullCalendar должен заново измерить ширину и высоту видимого контейнера.
+  if (sectionId === "profile") {
     refreshStudentCalendarLayout();
   }
 }
