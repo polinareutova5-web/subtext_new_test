@@ -205,13 +205,14 @@ function teacherApi(string $action,array $input): never {
                 $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($bookingCourseIds)).') FOR UPDATE');
                 $q->execute(array_merge([$bookingId,$studentId],$bookingCourseIds));$booking=$q->fetch();
                 if(!$booking)throw new DomainException('Запись не найдена.');
-                if($booking['source']==='individual_slot'&&$booking['source_id']){
-                    $pdo->prepare('UPDATE individual_slots SET status="available",booked_by_student_id=NULL,booked_at=NULL WHERE id=?')->execute([$booking['source_id']]);
-                }
                 if($booking['source']==='group_slot'&&$booking['source_id']){
                     $pdo->prepare('DELETE FROM group_bookings WHERE group_slot_id=? AND student_id=?')->execute([$booking['source_id'],$studentId]);
                 }
                 $pdo->prepare('DELETE FROM schedule_entries WHERE id=?')->execute([$bookingId]);
+                // Do not turn a deleted booking into a new free slot.
+                if($booking['source']==='individual_slot'&&$booking['source_id']){
+                    $pdo->prepare('DELETE FROM individual_slots WHERE id=?')->execute([$booking['source_id']]);
+                }
                 audit($actor,'teacher.student_booking_deleted','schedule_entry',$bookingId);
                 $pdo->commit();
             }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
@@ -1004,10 +1005,18 @@ function teacherApi(string $action,array $input): never {
         if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
         $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
         if($operation==='delete'){
-            $q=db()->prepare('SELECT status FROM individual_slots WHERE id=? AND course_id=?');$q->execute([$id,$courseId]);$row=$q->fetch();
-            if(!$row||$row['status']==='booked')jsonResponse(['success'=>false,'error'=>'Нельзя удалить забронированный слот.'],409);
-            db()->prepare('DELETE FROM individual_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
-            audit((string)$teacher['account_id'],'teacher.individual_slot_deleted','individual_slot',$id);jsonResponse(['success'=>true]);
+            if($id==='')jsonResponse(['success'=>false,'error'=>'Не выбран слот.'],400);
+            $pdo=db();$pdo->beginTransaction();
+            try{
+                $q=$pdo->prepare('SELECT id FROM individual_slots WHERE id=? AND course_id=? FOR UPDATE');$q->execute([$id,$courseId]);
+                if(!$q->fetch())throw new DomainException('Слот не найден.');
+                $pdo->prepare('DELETE FROM schedule_entries WHERE source="individual_slot" AND source_id=?')->execute([$id]);
+                $pdo->prepare('DELETE FROM individual_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+                audit((string)$teacher['account_id'],'teacher.individual_slot_deleted','individual_slot',$id);
+                $pdo->commit();
+            }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
+            catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+            jsonResponse(['success'=>true]);
         }
         $date=(string)($input['date']??'');$time=(string)($input['time']??'');$contact=trim((string)($input['contact']??''));
         if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time))jsonResponse(['success'=>false,'error'=>'Укажите дату и время в формате ГГГГ-ММ-ДД и ЧЧ:ММ.'],400);
@@ -1030,13 +1039,19 @@ function teacherApi(string $action,array $input): never {
         if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Выберите один предмет.'],400);
         $courseId=$courses[0]['id'];$id=trim((string)($input['id']??''));$operation=(string)($input['operation']??'save');
         if($operation==='delete'){
-            $q=db()->prepare('SELECT COUNT(*) FROM group_bookings WHERE group_slot_id=?');$q->execute([$id]);
-            $booked=(int)$q->fetchColumn();
-            $q=db()->prepare('SELECT legacy_booked_count FROM group_slots WHERE id=? AND course_id=?');$q->execute([$id,$courseId]);
-            $legacy=$q->fetchColumn();$booked=max($booked,$legacy===false?0:(int)$legacy);
-            if($booked>0)jsonResponse(['success'=>false,'error'=>'Нельзя удалить группу с записями учеников.'],409);
-            db()->prepare('DELETE FROM group_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
-            audit((string)$teacher['account_id'],'teacher.group_slot_deleted','group_slot',$id);jsonResponse(['success'=>true]);
+            if($id==='')jsonResponse(['success'=>false,'error'=>'Не выбрано групповое занятие.'],400);
+            $pdo=db();$pdo->beginTransaction();
+            try{
+                $q=$pdo->prepare('SELECT id FROM group_slots WHERE id=? AND course_id=? FOR UPDATE');$q->execute([$id,$courseId]);
+                if(!$q->fetch())throw new DomainException('Групповое занятие не найдено.');
+                $pdo->prepare('DELETE FROM schedule_entries WHERE source="group_slot" AND source_id=?')->execute([$id]);
+                $pdo->prepare('DELETE FROM group_bookings WHERE group_slot_id=?')->execute([$id]);
+                $pdo->prepare('DELETE FROM group_slots WHERE id=? AND course_id=?')->execute([$id,$courseId]);
+                audit((string)$teacher['account_id'],'teacher.group_slot_deleted','group_slot',$id);
+                $pdo->commit();
+            }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
+            catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+            jsonResponse(['success'=>true]);
         }
         $date=(string)($input['date']??'');$time=(string)($input['time']??'');$title=trim((string)($input['title']??''));$capacity=filter_var($input['capacity']??2,FILTER_VALIDATE_INT);
         if(!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||$title===''||mb_strlen($title)>255||$capacity===false||$capacity<1||$capacity>100)jsonResponse(['success'=>false,'error'=>'Проверьте название, дату, время и вместимость группы.'],400);
