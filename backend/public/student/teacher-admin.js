@@ -8,6 +8,14 @@ window.loadTab = async function () {
   refreshSupportBadge();
   if (activeTab === "student-management") { await teacherRenderStudentManagement(); return; }
   if (activeTab === "admin") { await teacherRenderAdmin(); return; }
+  if (activeTab === "schedule") {
+    const root = document.getElementById("content");
+    document.getElementById("section-title").textContent = "Расписание";
+    root.innerHTML = '<div class="empty">Загружаем расписание…</div>';
+    try { await teacherRenderScheduleCalendar(root); }
+    catch (error) { root.innerHTML = '<p class="error">Не удалось загрузить календарь: ' + esc(error.message) + '</p>'; }
+    return;
+  }
   if (activeTab === "homework") {
     const root = document.getElementById("content");
     document.getElementById("section-title").textContent = "Домашние задания";
@@ -120,13 +128,6 @@ window.loadTab = async function () {
       history.querySelectorAll("[data-notification-delete]").forEach(button=>button.onclick=async()=>{if(!confirm("Удалить это уведомление у всех получателей?"))return;button.disabled=true;try{await api("teacher_delete_notification",{notificationId:button.dataset.notificationDelete});await loadHistory();}catch(e){button.disabled=false;alert(e.message);}});}catch(e){history.innerHTML='<p class="error">'+esc(e.message)+'</p>';}};
     form.onsubmit=async e=>{e.preventDefault();const title=form.elements.title.value.trim(),body=form.elements.body.value.trim();if(!title||!body){status.textContent="Заполните заголовок и текст уведомления.";return;}if(target.value==="student"&&!studentSelect.value){status.textContent="Выберите ученика.";return;}const button=form.querySelector('[type="submit"]');button.disabled=true;status.textContent="Отправляем…";try{const d=await api("teacher_send_notification",{target:target.value,studentId:studentSelect.value||"",course:course(),title,body,sound:form.elements.sound.checked});status.textContent="Уведомление отправлено. Получателей: "+d.recipientCount+".";form.elements.title.value="";form.elements.body.value="";await loadHistory();}catch(err){status.textContent=err.message;}finally{button.disabled=false;}};
     await loadHistory();
-    return;
-  }
-
-  if (activeTab === "schedule") {
-    const root = document.getElementById("content");
-    try { await teacherRenderScheduleCalendar(root); }
-    catch (error) { const note=document.createElement("p"); note.className="error"; note.textContent="Не удалось загрузить календарь: "+error.message; root.prepend(note); }
     return;
   }
 
