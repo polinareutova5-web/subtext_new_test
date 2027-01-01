@@ -679,7 +679,8 @@ async function teacherOpenStudentCard(studentId) {
       const homeworkId = button.dataset.saveHomeworkLesson;
       const lessonId = root.querySelector('[data-homework-lesson="' + homeworkId + '"]').value;
       try {
-        await api("teacher_admin_update_homework_lesson", {homeworkId,lessonId});
+        const homework = d.homework.find(h => String(h.id) === String(homeworkId));
+        await api("teacher_admin_update_homework_lesson", {homeworkId,lessonId,course:homework?.course || ""});
         await teacherOpenStudentCard(studentId);
       } catch (e) { alert(e.message); }
     }));
