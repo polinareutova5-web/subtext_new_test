@@ -167,11 +167,11 @@ function teacherApi(string $action,array $input): never {
 
         if($action==='teacher_admin_update_booking'){
             $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));$status=trim((string)($input['status']??''));
-            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=$courseQuery->fetchAll(PDO::FETCH_COLUMN);
+            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=array_map('strval',$courseQuery->fetchAll(PDO::FETCH_COLUMN));
             if($studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Ученик не найден или нет активных предметов.'],404);
             if($bookingId===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||!in_array($status,['booked','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте дату, время и статус записи.'],400);
             $q=db()->prepare('SELECT se.id,se.course_id FROM schedule_entries se WHERE se.id=? AND se.student_id=? LIMIT 1');$q->execute([$bookingId,$studentId]);$booking=$q->fetch();
-            if(!$booking||!in_array($booking['course_id'],$bookingCourseIds,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
+            if(!$booking||!in_array((string)$booking['course_id'],$bookingCourseIds,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
             $zone=new DateTimeZone('Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
             if(!$dt||$dt->format('Y-m-d H:i')!==$date.' '.$time)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
             db()->prepare('UPDATE schedule_entries SET starts_at=?,display_date_text=?,display_time_text=?,status=? WHERE id=? AND student_id=?')
@@ -181,7 +181,7 @@ function teacherApi(string $action,array $input): never {
         }
         if($action==='teacher_admin_delete_booking'){
             $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));
-            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=$courseQuery->fetchAll(PDO::FETCH_COLUMN);
+            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=array_map('strval',$courseQuery->fetchAll(PDO::FETCH_COLUMN));
             if($bookingId===''||$studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Не выбрана запись или ученик.'],400);
             $pdo=db();$pdo->beginTransaction();
             try{
@@ -189,7 +189,7 @@ function teacherApi(string $action,array $input): never {
                 $q->execute(array_merge([$bookingId,$studentId],$bookingCourseIds));$booking=$q->fetch();
                 if(!$booking)throw new DomainException('Запись не найдена.');
                 if($booking['source']==='individual_slot'&&$booking['source_id']){
-                    $pdo->prepare('UPDATE individual_slots SET status="available" WHERE id=? AND status="booked"')->execute([$booking['source_id']]);
+                    $pdo->prepare('UPDATE individual_slots SET status="available",booked_by_student_id=NULL,booked_at=NULL WHERE id=?')->execute([$booking['source_id']]);
                 }
                 if($booking['source']==='group_slot'&&$booking['source_id']){
                     $pdo->prepare('DELETE FROM group_bookings WHERE group_slot_id=? AND student_id=?')->execute([$booking['source_id'],$studentId]);
@@ -671,15 +671,15 @@ function teacherApi(string $action,array $input): never {
 
     if($action==='teacher_update_booking_status'){
         $bookingId=trim((string)($input['bookingId']??''));$status=(string)($input['status']??'');
-        if($bookingId===''||!in_array($status,['booked','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте запись и статус.'],400);
+        if($bookingId===''||!in_array($status,['booked','completed','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте запись и статус.'],400);
         $pdo=db();$pdo->beginTransaction();
         try{
             $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id,starts_at FROM schedule_entries WHERE id=? FOR UPDATE');
             $q->execute([$bookingId]);$booking=$q->fetch();
-            if(!$booking||!in_array($booking['course_id'],$courseIds,true))throw new DomainException('Запись не найдена или нет доступа.');
+            if(!$booking||!in_array((string)$booking['course_id'],array_map('strval',$courseIds),true))throw new DomainException('Запись не найдена или нет доступа.');
             $pdo->prepare('UPDATE schedule_entries SET status=? WHERE id=?')->execute([$status,$bookingId]);
             if($booking['source']==='individual_slot'&&$booking['source_id']){
-                $slotStatus=$status==='cancelled'?'cancelled':($status==='missed'||strtotime((string)$booking['starts_at'])<time()?'completed':'booked');
+                $slotStatus=$status==='cancelled'?'cancelled':($status==='completed'||$status==='missed'||strtotime((string)$booking['starts_at'])<time()?'completed':'booked');
                 $pdo->prepare('UPDATE individual_slots SET status=? WHERE id=?')->execute([$slotStatus,$booking['source_id']]);
             }
             if($booking['source']==='group_slot'&&$booking['source_id']&&$status==='cancelled'){
@@ -699,7 +699,7 @@ function teacherApi(string $action,array $input): never {
         try{
             $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id FROM schedule_entries WHERE id=? FOR UPDATE');
             $q->execute([$bookingId]);$booking=$q->fetch();
-            if(!$booking||!in_array($booking['course_id'],$courseIds,true))throw new DomainException('Запись не найдена или нет доступа.');
+            if(!$booking||!in_array((string)$booking['course_id'],array_map('strval',$courseIds),true))throw new DomainException('Запись не найдена или нет доступа.');
             if($booking['source']==='individual_slot'&&$booking['source_id']){
                 $pdo->prepare('UPDATE individual_slots SET status="available",booked_by_student_id=NULL,booked_at=NULL WHERE id=?')
                     ->execute([$booking['source_id']]);
@@ -786,7 +786,7 @@ function teacherApi(string $action,array $input): never {
         if(!$courseIds)jsonResponse(['success'=>true,'individual'=>[],'groups'=>[]]);
         $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,i.status,i.contact,s.legacy_id AS student_id,s.display_name,c.code AS course
             FROM individual_slots i LEFT JOIN student_profiles s ON s.id=i.booked_by_student_id JOIN course_catalog c ON c.id=i.course_id
-            WHERE '.$filter.' ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
+            WHERE '.$filter.' AND i.status IN ("available","booked") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
         $q=db()->prepare('SELECT g.id,g.title,g.legacy_date_text,g.legacy_time_text,g.starts_at,g.capacity,g.status,g.legacy_booked_count,c.code AS course,
             COUNT(DISTINCT b.student_id) AS bookings,
             GROUP_CONCAT(DISTINCT CONCAT(s.display_name," · ID ",s.legacy_id) ORDER BY s.display_name SEPARATOR ", ") AS booked_students
