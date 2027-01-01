@@ -169,13 +169,21 @@ function teacherApi(string $action,array $input): never {
             $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));$status=trim((string)($input['status']??''));
             $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=array_map('strval',$courseQuery->fetchAll(PDO::FETCH_COLUMN));
             if($studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Ученик не найден или нет активных предметов.'],404);
-            if($bookingId===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||!in_array($status,['booked','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте дату, время и статус записи.'],400);
+            if($bookingId===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||!in_array($status,['booked','completed','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте дату, время и статус записи.'],400);
             $q=db()->prepare('SELECT se.id,se.course_id FROM schedule_entries se WHERE se.id=? AND se.student_id=? LIMIT 1');$q->execute([$bookingId,$studentId]);$booking=$q->fetch();
             if(!$booking||!in_array((string)$booking['course_id'],$bookingCourseIds,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
             $zone=new DateTimeZone('Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
             if(!$dt||$dt->format('Y-m-d H:i')!==$date.' '.$time)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
+            $utcStart=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
             db()->prepare('UPDATE schedule_entries SET starts_at=?,display_date_text=?,display_time_text=?,status=? WHERE id=? AND student_id=?')
-                ->execute([$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),$dt->format('d.m.Y'),$time,$status,$bookingId,$studentId]);
+                ->execute([$utcStart,$dt->format('d.m.Y'),$time,$status,$bookingId,$studentId]);
+            if($booking['source_id']??null){
+                $slotStatus=$status==='cancelled'?'cancelled':($status==='completed'||$status==='missed'?'completed':'booked');
+                if(($booking['source']??'')==='individual_slot'){
+                    db()->prepare('UPDATE individual_slots SET starts_at=?,legacy_date_text=?,legacy_time_text=?,status=? WHERE id=?')
+                        ->execute([$utcStart,$dt->format('d.m.Y'),$time,$slotStatus,$booking['source_id']]);
+                }
+            }
             audit($actor,'teacher.student_booking_updated','schedule_entry',$bookingId,['status'=>$status]);
             jsonResponse(['success'=>true]);
         }
