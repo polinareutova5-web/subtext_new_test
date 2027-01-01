@@ -166,11 +166,13 @@ function teacherApi(string $action,array $input): never {
         }
 
         if($action==='teacher_admin_update_booking'){
-            $bookingId=trim((string)($input['bookingId']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));$status=trim((string)($input['status']??''));
+            $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));$status=trim((string)($input['status']??''));
+            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=$courseQuery->fetchAll(PDO::FETCH_COLUMN);
+            if($studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Ученик не найден или нет активных предметов.'],404);
             if($bookingId===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||!in_array($status,['booked','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте дату, время и статус записи.'],400);
             $q=db()->prepare('SELECT se.id,se.course_id FROM schedule_entries se WHERE se.id=? AND se.student_id=? LIMIT 1');$q->execute([$bookingId,$studentId]);$booking=$q->fetch();
-            if(!$booking||!in_array($booking['course_id'],$courseIdsForStudent,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
-            $zone=new DateTimeZone(appConfig()['timezone']??'Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
+            if(!$booking||!in_array($booking['course_id'],$bookingCourseIds,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
+            $zone=new DateTimeZone('Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
             if(!$dt||$dt->format('Y-m-d H:i')!==$date.' '.$time)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
             db()->prepare('UPDATE schedule_entries SET starts_at=?,display_date_text=?,display_time_text=?,status=? WHERE id=? AND student_id=?')
                 ->execute([$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s'),$dt->format('d.m.Y'),$time,$status,$bookingId,$studentId]);
@@ -178,10 +180,11 @@ function teacherApi(string $action,array $input): never {
             jsonResponse(['success'=>true]);
         }
         if($action==='teacher_admin_delete_booking'){
-            $bookingId=trim((string)($input['bookingId']??''));
-            if($bookingId==='')jsonResponse(['success'=>false,'error'=>'Не выбрана запись.'],400);
-            $q=db()->prepare('DELETE FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($courseIdsForStudent)).')');
-            $q->execute(array_merge([$bookingId,$studentId],$courseIdsForStudent));
+            $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));
+            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=$courseQuery->fetchAll(PDO::FETCH_COLUMN);
+            if($bookingId===''||$studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Не выбрана запись или ученик.'],400);
+            $q=db()->prepare('DELETE FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($bookingCourseIds)).')');
+            $q->execute(array_merge([$bookingId,$studentId],$bookingCourseIds));
             if(!$q->rowCount())jsonResponse(['success'=>false,'error'=>'Запись не найдена.'],404);
             audit($actor,'teacher.student_booking_deleted','schedule_entry',$bookingId);
             jsonResponse(['success'=>true]);
