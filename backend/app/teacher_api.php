@@ -120,6 +120,10 @@ function teacherApi(string $action,array $input): never {
             $lessonsForStudent=[];$homeworkForStudent=[];$bookingsForStudent=[];$studentBadges=[];
             if($courseIdsForStudent){
                 $marks=placeholders(count($courseIdsForStudent));
+                db()->prepare('UPDATE schedule_entries SET status="completed" WHERE student_id=? AND course_id IN ('.$marks.') AND status="booked" AND starts_at<UTC_TIMESTAMP(6)')
+                    ->execute(array_merge([$studentId],$courseIdsForStudent));
+                db()->prepare('UPDATE individual_slots i JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id SET i.status="completed" WHERE se.student_id=? AND se.course_id IN ('.$marks.') AND se.status="completed" AND i.status="booked"')
+                    ->execute(array_merge([$studentId],$courseIdsForStudent));
                 $q=db()->prepare('SELECT l.id,l.course_id,l.lesson_number,l.title,l.lesson_url,l.homework_url,l.subject_label,c.code AS course,
                     GROUP_CONCAT(DISTINCT la.student_id) AS assigned_student_ids
                     FROM lessons l JOIN course_catalog c ON c.id=l.course_id
