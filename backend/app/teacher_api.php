@@ -183,10 +183,22 @@ function teacherApi(string $action,array $input): never {
             $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));
             $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=$courseQuery->fetchAll(PDO::FETCH_COLUMN);
             if($bookingId===''||$studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Не выбрана запись или ученик.'],400);
-            $q=db()->prepare('DELETE FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($bookingCourseIds)).')');
-            $q->execute(array_merge([$bookingId,$studentId],$bookingCourseIds));
-            if(!$q->rowCount())jsonResponse(['success'=>false,'error'=>'Запись не найдена.'],404);
-            audit($actor,'teacher.student_booking_deleted','schedule_entry',$bookingId);
+            $pdo=db();$pdo->beginTransaction();
+            try{
+                $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($bookingCourseIds)).') FOR UPDATE');
+                $q->execute(array_merge([$bookingId,$studentId],$bookingCourseIds));$booking=$q->fetch();
+                if(!$booking)throw new DomainException('Запись не найдена.');
+                if($booking['source']==='individual_slot'&&$booking['source_id']){
+                    $pdo->prepare('UPDATE individual_slots SET status="available" WHERE id=? AND status="booked"')->execute([$booking['source_id']]);
+                }
+                if($booking['source']==='group_slot'&&$booking['source_id']){
+                    $pdo->prepare('DELETE FROM group_bookings WHERE group_slot_id=? AND student_id=?')->execute([$booking['source_id'],$studentId]);
+                }
+                $pdo->prepare('DELETE FROM schedule_entries WHERE id=?')->execute([$bookingId]);
+                audit($actor,'teacher.student_booking_deleted','schedule_entry',$bookingId);
+                $pdo->commit();
+            }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
+            catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
             jsonResponse(['success'=>true]);
         }
 
@@ -195,7 +207,10 @@ function teacherApi(string $action,array $input): never {
             if($homeworkId==='')jsonResponse(['success'=>false,'error'=>'Не выбрана домашняя работа.'],400);
             $q=db()->prepare('SELECT id,student_id,course_id,status FROM homework_submissions WHERE id=? LIMIT 1');
             $q->execute([$homeworkId]);$homework=$q->fetch();
-            if(!$homework||!in_array($homework['course_id'],$courseIds,true))jsonResponse(['success'=>false,'error'=>'Работа не найдена или нет доступа.'],404);
+            if(!$homework)jsonResponse(['success'=>false,'error'=>'Работа не найдена.'],404);
+            $enrol=db()->prepare('SELECT 1 FROM student_courses WHERE student_id=? AND course_id=? AND status="active" LIMIT 1');
+            $enrol->execute([$homework['student_id'],$homework['course_id']]);
+            if(!$enrol->fetchColumn())jsonResponse(['success'=>false,'error'=>'Предмет этой работы больше не назначен ученику.'],403);
             if($homework['status']!=='Проверено')jsonResponse(['success'=>false,'error'=>'Сначала примите домашнюю работу.'],409);
             $targetLesson=null;
             if($lessonId!==''){
@@ -801,10 +816,22 @@ function teacherApi(string $action,array $input): never {
             db()->prepare('UPDATE shop_items SET is_active=0 WHERE id=? AND course_id=?')->execute([$id,$courseId]);
             audit((string)$teacher['account_id'],'teacher.shop_item_archived','shop_item',$id);jsonResponse(['success'=>true]);
         }
-        $title=trim((string)($input['title']??''));$description=trim((string)($input['description']??''));$price=filter_var($input['price']??null,FILTER_VALIDATE_INT);$image=trim((string)($input['imageUrl']??''));$active=isset($input['isActive'])?(int)(bool)$input['isActive']:1;
-        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['https','http'],true))))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и ссылку на изображение.'],400);
-        if($id!=='')db()->prepare('UPDATE shop_items SET title=?,description=?,price=?,image_url=?,is_active=? WHERE id=? AND course_id=?')->execute([$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active,$id,$courseId]);
-        else{$id=uuid();db()->prepare('INSERT INTO shop_items(id,course_id,title,description,price,image_url,is_active) VALUES(?,?,?,?,?,?,?)')->execute([$id,$courseId,$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active]);}
+        $title=trim((string)($input['title']??''));$description=trim((string)($input['description']??''));$price=filter_var($input['price']??null,FILTER_VALIDATE_INT);$image=trim((string)($input['imageUrl']??''));$imageData=(string)($input['imageData']??'');$active=isset($input['isActive'])?(int)(bool)$input['isActive']:1;
+        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['https','http'],true))))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и изображение.'],400);
+        if($imageData!==''){
+            if(!preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#',$imageData,$matches))jsonResponse(['success'=>false,'error'=>'Поддерживаются только JPG, PNG и WEBP.'],400);
+            $binary=base64_decode($matches[2],true);if($binary===false||strlen($binary)>3*1024*1024)jsonResponse(['success'=>false,'error'=>'Фотография повреждена или превышает 3 МБ.'],400);
+            $info=@getimagesizefromstring($binary);$mime=$info['mime']??'';$extensions=['image/jpeg'=>'jpg','image/png'=>'png','image/webp'=>'webp'];
+            if(!isset($extensions[$mime]))jsonResponse(['success'=>false,'error'=>'Файл не является корректным изображением JPG, PNG или WEBP.'],400);
+            $directory=dirname(__DIR__).'/public/uploads/shop';if(!is_dir($directory)&&!mkdir($directory,0755,true)&&!is_dir($directory))jsonResponse(['success'=>false,'error'=>'Не удалось создать папку для фотографий магазина.'],500);
+            $filename=bin2hex(random_bytes(16)).'.'.$extensions[$mime];if(file_put_contents($directory.'/'.$filename,$binary,LOCK_EX)===false)jsonResponse(['success'=>false,'error'=>'Не удалось сохранить фотографию товара.'],500);
+            $image='/uploads/shop/'.$filename;
+        }
+        if($id!==''){
+            $oldQuery=db()->prepare('SELECT image_url FROM shop_items WHERE id=? AND course_id=?');$oldQuery->execute([$id,$courseId]);$existingImage=$oldQuery->fetchColumn();
+            if($image===''&&$existingImage!==false)$image=(string)$existingImage;
+            db()->prepare('UPDATE shop_items SET title=?,description=?,price=?,image_url=?,is_active=? WHERE id=? AND course_id=?')->execute([$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active,$id,$courseId]);
+        }else{$id=uuid();db()->prepare('INSERT INTO shop_items(id,course_id,title,description,price,image_url,is_active) VALUES(?,?,?,?,?,?,?)')->execute([$id,$courseId,$title,$description!==''?$description:null,$price,$image!==''?$image:null,$active]);}
         audit((string)$teacher['account_id'],'teacher.shop_item_saved','shop_item',$id,['course_id'=>$courseId]);jsonResponse(['success'=>true,'id'=>$id]);
     }
 
