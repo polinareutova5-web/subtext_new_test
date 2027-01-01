@@ -54,7 +54,7 @@ d=await api("teacher_get_schedule",{course:course()});
 const history=await api("teacher_get_booking_history",{course:course()});
 const bookingRows=(history.bookings||[]).map(b=>{
  const past=new Date(b.starts_at).getTime()<Date.now();
- const status=b.status==="completed"?"Состоялось":b.status==="cancelled"?"Отменено":b.status==="missed"?"Пропущено":"Предстоит";
+ const status=b.status==="completed"?"Состоялось":b.status==="cancelled"?"Отменено":b.status==="missed"?"Пропущено":past?"Ожидает отметки":"Предстоит";
  const tone=b.status==="cancelled"?"#b42318":b.status==="missed"?"#9a6700":"#24547d";
  const actions=(b.status!=="cancelled"?"<button class='danger' onclick='updateBookingStatus("+JSON.stringify(b.id)+",\"cancelled\")'>Отменить</button>":"")+
   (past&&b.status==="booked"?"<button onclick='updateBookingStatus("+JSON.stringify(b.id)+",\"missed\")'>Пропущено</button>":"")+
@@ -82,4 +82,4 @@ async function changeOwnTeacherPassword(){
 }
 async function review(id,status){try{await api("teacher_review_homework",{homeworkId:id,status,feedback:document.getElementById("fb-"+id).value});await loadTab();}catch(e){alert(e.message);}}
 async function reply(id){try{await api("teacher_reply_support",{messageId:id,answer:document.getElementById("reply-"+id).value});await loadTab();}catch(e){alert(e.message);}}
-</script><script src="teacher-admin.js?v=20270102-mobile-inline-edit-2"></script><script>init();setInterval(()=>{if(document.visibilityState==="visible")api("teacher_get_dashboard").catch(error=>console.warn("Session keep-alive skipped:",error));},120000);setInterval(()=>{if(document.visibilityState==="visible"&&window.refreshSupportBadge)window.refreshSupportBadge();},30000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")api("teacher_get_dashboard").catch(error=>console.warn("Session refresh skipped:",error));});</script></body></html>
+</script><script src="teacher-admin.js?v=20270102-mobile-inline-edit-3"></script><script>init();setInterval(()=>{if(document.visibilityState==="visible")api("teacher_get_dashboard").catch(error=>console.warn("Session keep-alive skipped:",error));},120000);setInterval(()=>{if(document.visibilityState==="visible"&&window.refreshSupportBadge)window.refreshSupportBadge();},30000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")api("teacher_get_dashboard").catch(error=>console.warn("Session refresh skipped:",error));});</script></body></html>
