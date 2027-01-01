@@ -842,6 +842,11 @@ function teacherApi(string $action,array $input): never {
         $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,i.status,i.contact,s.legacy_id AS student_id,s.display_name,c.code AS course
             FROM individual_slots i LEFT JOIN student_profiles s ON s.id=i.booked_by_student_id JOIN course_catalog c ON c.id=i.course_id
             WHERE '.$filter.' AND i.status IN ("available","booked") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
+        $manualQuery=db()->prepare('SELECT se.id,se.display_date_text AS legacy_date_text,se.display_time_text AS legacy_time_text,se.starts_at,se.status,NULL AS contact,s.legacy_id AS student_id,s.display_name,c.code AS course
+            FROM schedule_entries se JOIN student_profiles s ON s.id=se.student_id JOIN course_catalog c ON c.id=se.course_id
+            WHERE '.$filter.' AND se.source="manual" AND se.status="booked" AND se.starts_at>=UTC_TIMESTAMP(6) ORDER BY se.starts_at LIMIT 500');
+        $manualQuery->execute($courseIds);$individual=array_merge($individual,$manualQuery->fetchAll());
+        usort($individual,static fn($a,$b)=>strcmp((string)$a['starts_at'],(string)$b['starts_at']));
         $q=db()->prepare('SELECT g.id,g.title,g.legacy_date_text,g.legacy_time_text,g.starts_at,g.capacity,g.status,g.legacy_booked_count,c.code AS course,
             COUNT(DISTINCT b.student_id) AS bookings,
             GROUP_CONCAT(DISTINCT CONCAT(s.display_name," · ID ",s.legacy_id) ORDER BY s.display_name SEPARATOR ", ") AS booked_students
