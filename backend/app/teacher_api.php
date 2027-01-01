@@ -788,8 +788,11 @@ function teacherApi(string $action,array $input): never {
             FROM individual_slots i LEFT JOIN student_profiles s ON s.id=i.booked_by_student_id JOIN course_catalog c ON c.id=i.course_id
             WHERE '.$filter.' ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
         $q=db()->prepare('SELECT g.id,g.title,g.legacy_date_text,g.legacy_time_text,g.starts_at,g.capacity,g.status,g.legacy_booked_count,c.code AS course,
-            COUNT(b.student_id) AS bookings
-            FROM group_slots g JOIN course_catalog c ON c.id=g.course_id LEFT JOIN group_bookings b ON b.group_slot_id=g.id
+            COUNT(DISTINCT b.student_id) AS bookings,
+            GROUP_CONCAT(DISTINCT CONCAT(s.display_name," · ID ",s.legacy_id) ORDER BY s.display_name SEPARATOR ", ") AS booked_students
+            FROM group_slots g JOIN course_catalog c ON c.id=g.course_id
+            LEFT JOIN group_bookings b ON b.group_slot_id=g.id
+            LEFT JOIN student_profiles s ON s.id=b.student_id
             WHERE g.'.$filter.' GROUP BY g.id ORDER BY g.starts_at LIMIT 300');$q->execute($courseIds);$groups=$q->fetchAll();
         jsonResponse(['success'=>true,'individual'=>$individual,'groups'=>$groups]);
     }
