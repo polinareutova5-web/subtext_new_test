@@ -190,7 +190,7 @@ window.teacherRenderScheduleCalendar = async function(root) {
   const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Moscow",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());
   const part=t=>todayParts.find(p=>p.type===t)?.value||"01";
   const today=new Date(Number(part("year")),Number(part("month"))-1,Number(part("day")));
-  let selectedDate=window.teacherScheduleSelectedDate||toKey(today);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(selectedDate))selectedDate=toKey(today);let month=window.teacherScheduleMonth?new Date(window.teacherScheduleMonth+"-01T00:00:00"):new Date(Number(selectedDate.slice(0,4)),Number(selectedDate.slice(5,7))-1,1);
+  let selectedDate=window.teacherScheduleSelectedDate||toKey(today);if(!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate))selectedDate=toKey(today);let month=window.teacherScheduleMonth?new Date(window.teacherScheduleMonth+"-01T00:00:00"):new Date(Number(selectedDate.slice(0,4)),Number(selectedDate.slice(5,7))-1,1);
   const titleDate=key=>{const [y,m,d]=key.split("-").map(Number);return new Date(y,m-1,d).toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"});};
   const daySlots=key=>individual.filter(s=>keyOf(s.legacy_date_text,s.starts_at)===key);
   const dayGroups=key=>groups.filter(s=>keyOf(s.legacy_date_text,s.starts_at)===key);
@@ -216,9 +216,10 @@ window.teacherRenderScheduleCalendar = async function(root) {
     }
     const slots=daySlots(selectedDate),dayGroup=dayGroups(selectedDate);
     const slotHtml=slots.map(s=>{
-      const booked=s.status==="booked";
+      const booked=s.status==="booked",free=s.status==="available";
       const name=s.display_name?esc(s.display_name)+(s.student_id?" · ID "+esc(s.student_id):""):"";
-      return '<div class="schedule-slot-chip '+(booked?'is-booked':'is-free')+'"><strong>'+esc(s.legacy_time_text||"—")+'</strong><span>'+(booked?(name||"Записан ученик"):"Индивидуальное занятие")+'</span><span class="slot-state">'+(booked?"Занято":"Свободно")+'</span></div>';
+      const state=booked?"Занято":free?"Свободно":s.status==="completed"?"Состоялось":"Отменено";
+      return '<div class="schedule-slot-chip '+(booked?'is-booked':free?'is-free':'is-other')+'"><strong>'+esc(s.legacy_time_text||"—")+'</strong><span>'+(booked?(name||"Записан ученик"):free?"Индивидуальное занятие":"") +'</span><span class="slot-state">'+state+'</span></div>';
     }).join("");
     const groupHtml=dayGroup.map(g=>'<div class="schedule-slot-chip is-group"><strong>'+esc(g.legacy_time_text||"—")+'</strong><span>'+esc(g.title||"Групповое занятие")+'</span><span class="slot-state">'+esc(g.bookings||g.legacy_booked_count||0)+' / '+esc(g.capacity)+' мест</span></div>').join("");
     shell.innerHTML='<div><div class="schedule-month"><button type="button" id="schedule-prev" aria-label="Предыдущий месяц">‹</button><strong>'+month.toLocaleDateString("ru-RU",{month:"long",year:"numeric"})+'</strong><button type="button" id="schedule-next" aria-label="Следующий месяц">›</button></div><div class="schedule-week">'+week.map(x=>'<span>'+x+'</span>').join("")+'</div><div class="schedule-days">'+cells+'</div><p class="admin-hint schedule-weekend-note">Зелёная отметка — свободные слоты, синяя — занятые, лиловая линия — групповые занятия.</p></div>'+
@@ -226,8 +227,8 @@ window.teacherRenderScheduleCalendar = async function(root) {
       '<div class="schedule-add-wrap"><button type="button" class="schedule-add-toggle" id="calendar-individual-toggle" aria-expanded="false"><span>Добавить индивидуальные слоты</span><span class="schedule-add-action">＋ Добавить</span></button><form id="calendar-slot-form" class="schedule-form schedule-individual-form" hidden style="display:none"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" readonly><div id="calendar-times"></div><button type="button" id="calendar-add-time">＋ Добавить время</button><button type="submit">Сохранить слоты</button></form></div>'+
       '<div class="schedule-group-wrap"><button type="button" class="schedule-add-toggle" id="calendar-group-toggle" aria-expanded="false"><span>Групповое занятие</span><span class="schedule-add-action">＋ Добавить</span></button><form id="calendar-group-form" class="schedule-form schedule-group-form" hidden style="display:none"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" required><label>Время</label><input type="time" name="time" step="900" value="10:00" required><label>Название занятия</label><input type="text" name="title" maxlength="255" placeholder="Например, разговорный клуб" required><label>Количество мест</label><input type="number" name="capacity" min="1" max="100" step="1" value="4" required><button type="submit">Сохранить групповое занятие</button></form></div></div>';
     shell.querySelectorAll("[data-calendar-date]").forEach(b=>b.addEventListener("click",()=>{selectedDate=b.dataset.calendarDate;window.teacherScheduleSelectedDate=selectedDate;window.teacherScheduleMonth=selectedDate.slice(0,7);const chosen=new Date(selectedDate+"T00:00:00");if(chosen.getMonth()!==month.getMonth()||chosen.getFullYear()!==month.getFullYear())month=new Date(chosen.getFullYear(),chosen.getMonth(),1);render();}));
-    shell.querySelector("#schedule-prev").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);window.teacherScheduleMonth=month.getFullYear()+"-"+pad(month.getMonth()+1);render();};
-    shell.querySelector("#schedule-next").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);window.teacherScheduleMonth=month.getFullYear()+"-"+pad(month.getMonth()+1);render();};
+    shell.querySelector("#schedule-prev").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()-1,1);selectedDate=toKey(month);window.teacherScheduleSelectedDate=selectedDate;window.teacherScheduleMonth=selectedDate.slice(0,7);render();};
+    shell.querySelector("#schedule-next").onclick=()=>{month=new Date(month.getFullYear(),month.getMonth()+1,1);selectedDate=toKey(month);window.teacherScheduleSelectedDate=selectedDate;window.teacherScheduleMonth=selectedDate.slice(0,7);render();};
     const individualToggle=shell.querySelector("#calendar-individual-toggle"),individualForm=shell.querySelector("#calendar-slot-form");
     individualToggle.onclick=()=>{individualForm.hidden=!individualForm.hidden;individualForm.style.display=individualForm.hidden?"none":"grid";individualToggle.setAttribute("aria-expanded",String(!individualForm.hidden));individualToggle.querySelector(".schedule-add-action").textContent=individualForm.hidden?"＋ Добавить":"− Свернуть";};
     const rows=shell.querySelector("#calendar-times");
@@ -244,8 +245,9 @@ window.teacherRenderScheduleCalendar = async function(root) {
   const period=periodKeys.length?dateLabel(periodKeys[0])+" — "+dateLabel(periodKeys[periodKeys.length-1]):"Пока нет добавленных слотов";
   overview.innerHTML='<h3>Расписание</h3><p class="schedule-period">Все слоты выбранного предмета на период: '+period+'</p>'+(sortedItems.length?sortedItems.map(item=>{
     if(item.kind==="individual"){
-      const s=item.data,booked=s.status==="booked",student=s.display_name?esc(s.display_name)+(s.student_id?" · ID "+esc(s.student_id):""):"—";
-      return '<div class="schedule-overview-row '+(booked?'is-booked':'')+'"><span class="schedule-overview-date">'+dateLabel(item.key)+'</span><span class="schedule-overview-time">'+esc(item.time||"—")+'</span><span class="schedule-overview-student">'+(booked?student:"")+'</span><span class="schedule-overview-state">'+(booked?"Занято":"Свободно")+'</span></div>';
+      const s=item.data,booked=s.status==="booked",free=s.status==="available",student=s.display_name?esc(s.display_name)+(s.student_id?" · ID "+esc(s.student_id):""):"—";
+      const state=booked?"Занято":free?"Свободно":s.status==="completed"?"Состоялось":"Отменено";
+      return '<div class="schedule-overview-row '+(booked?'is-booked':free?'':'is-other')+'"><span class="schedule-overview-date">'+dateLabel(item.key)+'</span><span class="schedule-overview-time">'+esc(item.time||"—")+'</span><span class="schedule-overview-student">'+(booked?student:"")+'</span><span class="schedule-overview-state">'+state+'</span></div>';
     }
     const g=item.data,count=Number(g.bookings||g.legacy_booked_count||0);
     return '<div class="schedule-overview-row is-group"><span class="schedule-overview-date">'+dateLabel(item.key)+'</span><span class="schedule-overview-time">'+esc(item.time||"—")+'</span><span class="schedule-overview-student">'+esc(g.title||"Групповое занятие")+'</span><span class="schedule-overview-state">'+count+' / '+esc(g.capacity)+' мест</span></div>';
