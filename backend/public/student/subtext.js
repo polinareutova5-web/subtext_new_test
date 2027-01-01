@@ -819,11 +819,22 @@ function renderScheduleSummary() {
   }).join("<br>");
 }
 
+function refreshStudentCalendarLayout() {
+  if (!lessonCalendar) return;
+  requestAnimationFrame(() => {
+    lessonCalendar.updateSize();
+    requestAnimationFrame(() => lessonCalendar?.updateSize());
+  });
+}
+
 function showSection(sectionId) {
   document.querySelectorAll(".section").forEach(el => el.classList.add("hidden"));
   const el = document.getElementById(sectionId);
   if (el) el.classList.remove("hidden");
-  if (sectionId === "schedule") loadSlots();
+  if (sectionId === "schedule") {
+    loadSlots();
+    refreshStudentCalendarLayout();
+  }
 }
 
 function confirmBuy(itemId, name, price) {
@@ -1158,15 +1169,6 @@ function renderMaterialCard(material) {
   </div>`;
 }
 
-function toggleCompletedHomework(detailsId, button) {
-  const panel = document.getElementById(detailsId);
-  if (!panel) return;
-  const opening = panel.hidden;
-  panel.hidden = !opening;
-  if (button) button.setAttribute("aria-expanded", opening ? "true" : "false");
-}
-window.toggleCompletedHomework = toggleCompletedHomework;
-
 function renderCourseData() {
   const badgeBox = document.getElementById("profile-badges");
   if (badgeBox) {
@@ -1192,27 +1194,14 @@ function renderCourseData() {
      ? list.map(l => {
           const materialLink = String(l.link || "").trim();
           const homeworkLink = getLessonHomeworkLink(l);
-          const completed = Array.isArray(l.completedHomework) ? l.completedHomework : [];
-          const detailsId = "completed-homework-" + String(l.id || l.num).replace(/[^a-zA-Z0-9_-]/g, "");
-          const completedDetails = completed.map(hw => `
-            <article class="homework-inline-item">
-              <strong>${escapeHtml(hw.fileName || "Отправленный файл")}</strong>
-              ${hw.url ? `<p><a href="${escapeAttr(hw.url)}" target="_blank" rel="noopener">Открыть файл</a></p>` : ""}
-              ${hw.submittedAt ? `<small>Отправлено: ${escapeHtml(hw.submittedAt)}</small>` : ""}
-              ${hw.comment ? `<p><strong>Комментарий ученика:</strong> ${escapeHtml(hw.comment)}</p>` : ""}
-              ${hw.teacherFeedback ? `<p class="homework-inline-feedback"><strong>Комментарий преподавателя:</strong> ${escapeHtml(hw.teacherFeedback)}</p>` : `<p class="homework-inline-feedback muted">Комментарий преподавателя пока не добавлен.</p>`}
-              <small class="muted">Статус: ${escapeHtml(hw.status || "На проверке")}</small>
-            </article>`).join("");
           const actions = [
             materialLink ? `<a href="${escapeAttr(materialLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">Материалы</a>` : "",
             homeworkLink ? `<a href="${escapeAttr(homeworkLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">ДЗ</a>` : "",
-            completed.length ? `<button type="button" class="lesson-btn lesson-action-btn completed-homework-toggle" aria-expanded="false" aria-controls="${escapeAttr(detailsId)}" onclick="toggleCompletedHomework('${escapeAttr(detailsId)}', this)">Сделанное ДЗ</button>` : "",
           ].filter(Boolean).join("");
 
           return `<div class="lesson-card">
           <strong>Урок ${escapeHtml(l.num)}</strong>
           <div class="lesson-actions">${actions || '<span style="opacity:.6">Ссылки пока не добавлены</span>'}</div>
-          ${completed.length ? `<div id="${escapeAttr(detailsId)}" class="homework-inline-details" hidden>${completedDetails}</div>` : ""}
         </div>`;
         }).join("")
       : "<p>Нет доступных уроков.</p>";
@@ -1543,5 +1532,10 @@ async function sendSupport() {
 // ================= INIT =================
 window.addEventListener("DOMContentLoaded", () => {
    document.addEventListener("click", unlockNotificationSound, { once: true });
+   document.addEventListener("visibilitychange", () => {
+     if (document.visibilityState === "visible") refreshStudentCalendarLayout();
+   });
+   window.addEventListener("pageshow", refreshStudentCalendarLayout);
+   window.addEventListener("resize", refreshStudentCalendarLayout);
    loadData();
  });
