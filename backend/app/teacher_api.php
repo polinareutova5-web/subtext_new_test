@@ -715,6 +715,73 @@ function teacherApi(string $action,array $input): never {
         jsonResponse(['success'=>true,'deleted'=>true]);
     }
 
+    if($action==='teacher_get_notifications'){
+        $q=db()->prepare('SELECT n.id,n.course_id,n.title,n.body,n.sound,n.created_at,c.name AS course_name,
+            COUNT(nr.student_id) AS recipient_count,
+            GROUP_CONCAT(DISTINCT CONCAT(s.display_name," · ID ",s.legacy_id) ORDER BY s.display_name SEPARATOR ", ") AS recipient_names
+            FROM notifications n
+            LEFT JOIN course_catalog c ON c.id=n.course_id
+            LEFT JOIN notification_recipients nr ON nr.notification_id=n.id
+            LEFT JOIN student_profiles s ON s.id=nr.student_id
+            GROUP BY n.id,c.name
+            ORDER BY n.created_at DESC LIMIT 100');
+        $q->execute();$rows=$q->fetchAll();
+        foreach($rows as &$row){
+            $row['recipient_count']=(int)$row['recipient_count'];
+            $row['sound']=(bool)$row['sound'];
+            $row['target_label']=$row['course_id']===null?'Всем ученикам':'Предмет: '.(string)$row['course_name'];
+            if($row['recipient_count']===1&&$row['recipient_names'])$row['target_label'].=' · '.$row['recipient_names'];
+        }
+        unset($row);
+        jsonResponse(['success'=>true,'notifications'=>$rows]);
+    }
+
+    if($action==='teacher_send_notification'){
+        $target=(string)($input['target']??'');
+        $title=trim((string)($input['title']??''));
+        $body=trim((string)($input['body']??''));
+        $sound=!empty($input['sound'])?1:0;
+        if(!in_array($target,['all','course','student'],true)||$title===''||mb_strlen($title)>255||$body===''||mb_strlen($body)>10000){
+            jsonResponse(['success'=>false,'error'=>'Укажите получателей, заголовок и текст уведомления.'],400);
+        }
+        $recipientIds=[];$courseId=null;
+        if($target==='all'){
+            $q=db()->prepare('SELECT DISTINCT s.id FROM student_profiles s
+                JOIN student_courses sc ON sc.student_id=s.id AND sc.status="active"
+                WHERE s.is_active=1 ORDER BY s.id');
+            $q->execute();$recipientIds=array_column($q->fetchAll(),'id');
+        }else{
+            if(count($courses)!==1)jsonResponse(['success'=>false,'error'=>'Для отправки по предмету или конкретному ученику выберите один предмет в верхнем списке.'],400);
+            $courseId=(string)$courses[0]['id'];
+            if($target==='course'){
+                $q=db()->prepare('SELECT s.id FROM student_courses sc JOIN student_profiles s ON s.id=sc.student_id
+                    WHERE sc.course_id=? AND sc.status="active" AND s.is_active=1 ORDER BY s.display_name');
+                $q->execute([$courseId]);$recipientIds=array_column($q->fetchAll(),'id');
+            }else{
+                $studentId=trim((string)($input['studentId']??''));
+                if($studentId==='')jsonResponse(['success'=>false,'error'=>'Выберите ученика.'],400);
+                $q=db()->prepare('SELECT s.id FROM student_courses sc JOIN student_profiles s ON s.id=sc.student_id
+                    WHERE sc.course_id=? AND sc.student_id=? AND sc.status="active" AND s.is_active=1 LIMIT 1');
+                $q->execute([$courseId,$studentId]);$found=$q->fetchColumn();
+                if(!$found)jsonResponse(['success'=>false,'error'=>'Ученик не записан на выбранный предмет.'],403);
+                $recipientIds=[(string)$found];
+            }
+        }
+        if(!$recipientIds)jsonResponse(['success'=>false,'error'=>'Для выбранной аудитории пока нет активных учеников.'],404);
+        $notificationId=uuid();$pdo=db();$pdo->beginTransaction();
+        try{
+            $pdo->prepare('INSERT INTO notifications(id,course_id,title,body,sound) VALUES(?,?,?,?,?)')
+                ->execute([$notificationId,$courseId,$title,$body,$sound]);
+            $insert=$pdo->prepare('INSERT IGNORE INTO notification_recipients(notification_id,student_id) VALUES(?,?)');
+            foreach($recipientIds as $recipientId)$insert->execute([$notificationId,$recipientId]);
+            $pdo->commit();
+        }catch(Throwable $e){$pdo->rollBack();throw $e;}
+        audit((string)$teacher['account_id'],'teacher.notification_sent','notification',$notificationId,[
+            'target'=>$target,'course_id'=>$courseId,'recipient_count'=>count($recipientIds)
+        ]);
+        jsonResponse(['success'=>true,'notificationId'=>$notificationId,'recipientCount'=>count($recipientIds)]);
+    }
+
     if($action==='teacher_get_schedule'){
         if(!$courseIds)jsonResponse(['success'=>true,'individual'=>[],'groups'=>[]]);
         $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,i.status,i.contact,s.legacy_id AS student_id,s.display_name,c.code AS course
