@@ -825,13 +825,32 @@ function teacherApi(string $action,array $input): never {
         $zone=new DateTimeZone('Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
         if(!$dt||$dt->format('Y-m-d H:i')!==$date.' '.$time)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
         $utcStart=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
-        $q=db()->prepare('SELECT id FROM schedule_entries WHERE student_id=? AND starts_at=? AND status IN ("booked","completed") LIMIT 1');$q->execute([$studentId,$utcStart]);
-        if($q->fetch())jsonResponse(['success'=>false,'error'=>'У ученика уже есть запись на это время.'],409);
-        $bookingId=uuid();
-        db()->prepare('INSERT INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,status) VALUES(?,?,?,?,?,?,?,"manual","booked")')
-            ->execute([$bookingId,$studentId,$courseId,$utcStart,$dt->format('d.m.Y'),$time,'Индивидуальное занятие']);
-        audit((string)$teacher['account_id'],'teacher.manual_booking_created','schedule_entry',$bookingId,['student_id'=>$studentId,'course_id'=>$courseId]);
-        jsonResponse(['success'=>true,'bookingId'=>$bookingId]);
+        $pdo=db();$pdo->beginTransaction();
+        try{
+            $q=$pdo->prepare('SELECT id FROM schedule_entries WHERE student_id=? AND starts_at=? AND status IN ("booked","completed") LIMIT 1 FOR UPDATE');$q->execute([$studentId,$utcStart]);
+            if($q->fetch())throw new DomainException('У ученика уже есть запись на это время.');
+            // Reuse an existing free slot at the exact course/date/time instead of creating a duplicate.
+            $q=$pdo->prepare('SELECT id FROM individual_slots WHERE course_id=? AND starts_at=? AND status="available" LIMIT 1 FOR UPDATE');$q->execute([$courseId,$utcStart]);$existingSlot=$q->fetchColumn();
+            $bookingId=uuid();
+            if($existingSlot){
+                $pdo->prepare('UPDATE individual_slots SET status="booked",booked_by_student_id=?,booked_at=UTC_TIMESTAMP(6) WHERE id=? AND status="available"')
+                    ->execute([$studentId,$existingSlot]);
+                if($pdo->lastInsertId()!==false){} // The slot ID remains the stable source reference.
+                $pdo->prepare('INSERT INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,source_id,status) VALUES(?,?,?,?,?,?,?,"individual_slot",?,"booked")')
+                    ->execute([$bookingId,$studentId,$courseId,$utcStart,$dt->format('d.m.Y'),$time,'Индивидуальное занятие',$existingSlot]);
+                $source='individual_slot';
+            }else{
+                $q=$pdo->prepare('SELECT id FROM individual_slots WHERE course_id=? AND starts_at=? LIMIT 1 FOR UPDATE');$q->execute([$courseId,$utcStart]);
+                if($q->fetchColumn())throw new DomainException('Этот слот уже занят или недоступен. Обновите расписание.');
+                $pdo->prepare('INSERT INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,status) VALUES(?,?,?,?,?,?,?,"manual","booked")')
+                    ->execute([$bookingId,$studentId,$courseId,$utcStart,$dt->format('d.m.Y'),$time,'Индивидуальное занятие']);
+                $source='manual';
+            }
+            audit((string)$teacher['account_id'],'teacher.manual_booking_created','schedule_entry',$bookingId,['student_id'=>$studentId,'course_id'=>$courseId,'source'=>$source]);
+            $pdo->commit();
+        }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],409);}
+        catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+        jsonResponse(['success'=>true,'bookingId'=>$bookingId,'source'=>$source]);
     }
 
     if($action==='teacher_get_schedule'){
@@ -840,10 +859,13 @@ function teacherApi(string $action,array $input): never {
         $pdo=db();
         $pdo->prepare('UPDATE schedule_entries SET status="completed" WHERE course_id IN ('.placeholders(count($courseIds)).') AND status="booked" AND starts_at<UTC_TIMESTAMP(6)')->execute($courseIds);
         $pdo->prepare('UPDATE individual_slots i JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id SET i.status="completed" WHERE se.course_id IN ('.placeholders(count($courseIds)).') AND se.status="completed" AND i.status="booked"')->execute($courseIds);
-        $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,i.status,i.contact,s.legacy_id AS student_id,s.id AS student_profile_id,s.display_name,c.code AS course,"individual_slot" AS source,se.id AS booking_id
-            FROM individual_slots i LEFT JOIN student_profiles s ON s.id=i.booked_by_student_id JOIN course_catalog c ON c.id=i.course_id
-            LEFT JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id AND se.student_id=i.booked_by_student_id AND se.status IN ("booked","completed")
-            WHERE '.$filter.' AND i.status IN ("available","booked") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
+        $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,
+            CASE WHEN se.status="booked" THEN "booked" WHEN se.status="completed" THEN "completed" ELSE i.status END AS status,
+            i.contact,s.legacy_id AS student_id,s.id AS student_profile_id,s.display_name,c.code AS course,"individual_slot" AS source,se.id AS booking_id
+            FROM individual_slots i JOIN course_catalog c ON c.id=i.course_id
+            LEFT JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id AND se.status IN ("booked","completed")
+            LEFT JOIN student_profiles s ON s.id=COALESCE(i.booked_by_student_id,se.student_id)
+            WHERE '.$filter.' AND i.status IN ("available","booked","completed") AND (i.status<>"completed" OR se.status="completed") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
         $manualQuery=db()->prepare('SELECT se.id,se.display_date_text AS legacy_date_text,se.display_time_text AS legacy_time_text,se.starts_at,se.status,NULL AS contact,s.legacy_id AS student_id,s.id AS student_profile_id,s.display_name,c.code AS course,se.source,se.id AS booking_id
             FROM schedule_entries se JOIN student_profiles s ON s.id=se.student_id JOIN course_catalog c ON c.id=se.course_id
             WHERE '.$filter.' AND se.source="manual" AND se.status="booked" AND se.starts_at>=UTC_TIMESTAMP(6) ORDER BY se.starts_at LIMIT 500');
