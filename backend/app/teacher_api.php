@@ -569,23 +569,18 @@ function teacherApi(string $action,array $input): never {
             $q=$pdo->prepare('SELECT id,student_id,course_id,status,storage_path,coins_awarded FROM homework_submissions WHERE id=? FOR UPDATE');$q->execute([$id]);$row=$q->fetch();
             if(!$row||!in_array($row['course_id'],$courseIds,true))throw new DomainException('Работа не найдена или нет доступа.');
             if($status==='Проверено'){
-                $lessonId=trim((string)($input['lessonId']??''));
-                if($lessonId==='')throw new DomainException('Выберите урок, к которому прикрепить принятое задание.');
-                $q=$pdo->prepare('SELECT l.id FROM lessons l WHERE l.id=? AND l.course_id=? AND (NOT EXISTS (SELECT 1 FROM lesson_assignments la WHERE la.lesson_id=l.id) OR EXISTS (SELECT 1 FROM lesson_assignments la WHERE la.lesson_id=l.id AND la.student_id=?)) LIMIT 1');$q->execute([$lessonId,$row['course_id'],$row['student_id']]);
-                if(!$q->fetch())throw new DomainException('Выбранный урок не относится к предмету этой работы.');
                 $alreadyAccepted=$row['status']==='Проверено';$award=$alreadyAccepted?(int)$row['coins_awarded']:10;
-                $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=?,coins_awarded=?,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
-                    ->execute([$status,$lessonId,$award,$feedback!==''?$feedback:null,$id]);
+                $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=NULL,coins_awarded=?,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
+                    ->execute([$status,$award,$feedback!==''?$feedback:null,$id]);
                 if(!$alreadyAccepted)$pdo->prepare('UPDATE student_profiles SET coins=coins+10 WHERE id=?')->execute([$row['student_id']]);
             }elseif($status==='Не принято'){
                 if($row['status']==='Проверено')throw new DomainException('Уже принятое задание нельзя отклонить без отдельной корректировки.');
                 $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=NULL,coins_awarded=0,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
                     ->execute([$status,$feedback!==''?$feedback:null,$id]);
             }elseif($status==='Удалено'){
-                if($row['status']==='Проверено')throw new DomainException('Принятое задание нельзя удалить из истории.');
-                $pdo->prepare('UPDATE homework_submissions SET status=?,accepted_lesson_id=NULL,coins_awarded=0,teacher_feedback=?,reviewed_at=UTC_TIMESTAMP(6) WHERE id=?')
-                    ->execute([$status,$feedback!==''?$feedback:null,$id]);
-                if($status==='Удалено')$deleteStoragePath=(string)($row['storage_path']??'');
+                if($row['status']==='Проверено')throw new DomainException('Принятую работу нельзя удалить: сначала нужна отдельная корректировка начисленных монет.');
+                $deleteStoragePath=(string)($row['storage_path']??'');
+                $pdo->prepare('DELETE FROM homework_submissions WHERE id=?')->execute([$id]);
             }else{
                 throw new DomainException('Недопустимое действие с домашним заданием.');
             }
