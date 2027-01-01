@@ -177,7 +177,11 @@ window.teacherBuildBadgeStrip = function(count, badges = []) {
 };
 
 window.teacherRenderScheduleCalendar = async function(root) {
+  const renderId = (window.teacherScheduleRenderId || 0) + 1;
+  window.teacherScheduleRenderId = renderId;
   const data = await api("teacher_get_schedule", {course:course()});
+  // Не позволяем более старому запросу перерисовать календарь поверх свежего.
+  if (renderId !== window.teacherScheduleRenderId || activeTab !== "schedule" || root !== document.getElementById("content")) return;
   const individual = data.individual || [], groups = data.groups || [];
   const pad=n=>String(n).padStart(2,"0");
   const keyOf=(raw,fallback)=>{
