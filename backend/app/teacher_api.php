@@ -835,7 +835,6 @@ function teacherApi(string $action,array $input): never {
             if($existingSlot){
                 $pdo->prepare('UPDATE individual_slots SET status="booked",booked_by_student_id=?,booked_at=UTC_TIMESTAMP(6) WHERE id=? AND status="available"')
                     ->execute([$studentId,$existingSlot]);
-                if($pdo->lastInsertId()!==false){} // The slot ID remains the stable source reference.
                 $pdo->prepare('INSERT INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,source_id,status) VALUES(?,?,?,?,?,?,?,"individual_slot",?,"booked")')
                     ->execute([$bookingId,$studentId,$courseId,$utcStart,$dt->format('d.m.Y'),$time,'Индивидуальное занятие',$existingSlot]);
                 $source='individual_slot';
