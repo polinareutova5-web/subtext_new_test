@@ -29,7 +29,7 @@
 .student-medal b{position:absolute;top:38%;left:0;right:0;text-align:center;color:#79511c;font-size:10px;line-height:1;font-weight:900;text-shadow:0 1px 1px #fff}
 .student-badge-controls{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}
 .student-badge-controls label{display:flex;gap:6px;align-items:center;color:#42586b}
-</style></head><body>
+.material-admin-row{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#fff;border:1px solid #e5edf5;border-radius:15px}.material-admin-row strong{color:#294b67}.material-open-button{display:inline-flex;align-items:center;justify-content:center;padding:10px 17px;border-radius:11px;text-decoration:none;font-weight:700;color:#fff;background:linear-gradient(135deg,#286c9c,#4c91ba);box-shadow:0 5px 14px #286c9c22}.material-admin-row .student-edit-icon{border:1px solid #dce7ef;background:#f4f8fb;color:#345a75;border-radius:10px;padding:9px 13px;font-size:19px}.material-admin-row .toolbar{margin:0}@media(max-width:600px){.material-admin-row{align-items:flex-start;flex-direction:column}.material-admin-row .toolbar{width:100%}}</style></head><body>
 <header class="top"><div class="brand">SUBTEXT</div><div class="toolbar"><span id="teacher-name" class="muted"></span><button type="button" onclick="changeOwnTeacherPassword()">Сменить пароль</button><button class="danger" onclick="logout()">Выйти</button></div></header>
 <main class="wrap"><section class="welcome"><div><h1 style="margin:0 0 6px">Кабинет преподавателя</h1><div class="muted">Рабочее пространство Subtext</div></div><div class="toolbar"><label for="course">Предмет:</label><select id="course" onchange="loadTab()"></select></div></section>
 <section id="metrics" class="grid"></section>
