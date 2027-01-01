@@ -699,7 +699,7 @@ async function teacherOpenStudentCard(studentId) {
       coins:Number(patch.coins ?? s.coins ?? 0), lessonsRemaining:patch.lessonsRemaining ?? (s.lessons_remaining ?? ""),
       courseCodes:d.courses.map(c=>c.code)
     });
-    root.querySelectorAll("[data-student-field]").forEach(button => button.addEventListener("click", () => {
+    root.querySelectorAll("[data-student-field]:not([data-student-field=\"lessonLink\"])").forEach(button => button.addEventListener("click", () => {
       const field = button.dataset.studentField;
       const current = field === "displayName" ? s.display_name : field === "legacyId" ? s.legacy_id : field === "coins" ? s.coins : s.lessons_remaining;
       const inputType = field === "coins" || field === "lessonsRemaining" ? "number" : "text";
