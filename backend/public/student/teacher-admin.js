@@ -834,7 +834,7 @@ async function teacherOpenStudentCard(studentId) {
     .student-lesson-tools .toolbar select{max-width:250px;min-width:140px}
     .button-like{display:inline-flex;align-items:center;padding:10px 13px;border-radius:10px;background:#e6f1ff;color:#24547d;font-weight:700;cursor:pointer}
     .unified-student-row[hidden]{display:none}
-    @media(max-width:700px){.unified-student-row{flex-wrap:wrap}.student-row-main{min-width:calc(100% - 70px)}.student-row-stat{padding-left:60px}.student-profile-head{align-items:flex-start;flex-direction:column}.student-profile-head>img{width:84px;height:84px}}
+    @media(max-width:700px){.unified-student-row{grid-template-columns:42px minmax(0,1fr) 18px;gap:9px;padding:12px}.unified-student-row .student-row-stat{grid-column:2;display:inline-flex;align-items:center;justify-content:space-between;text-align:left;padding:5px 9px}.student-row-main{min-width:0}.student-row-arrow{grid-column:3;grid-row:1}.student-profile-head{align-items:flex-start;flex-direction:column}.student-profile-head>img{width:84px;height:84px}}
   `;
   document.head.appendChild(style);
 })();
