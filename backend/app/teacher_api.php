@@ -817,7 +817,7 @@ function teacherApi(string $action,array $input): never {
             audit((string)$teacher['account_id'],'teacher.shop_item_archived','shop_item',$id);jsonResponse(['success'=>true]);
         }
         $title=trim((string)($input['title']??''));$description=trim((string)($input['description']??''));$price=filter_var($input['price']??null,FILTER_VALIDATE_INT);$image=trim((string)($input['imageUrl']??''));$imageData=(string)($input['imageData']??'');$active=isset($input['isActive'])?(int)(bool)$input['isActive']:1;
-        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['https','http'],true))))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и изображение.'],400);
+        if($title===''||mb_strlen($title)>255||$price===false||$price<0||($image!==''&&!preg_match('#^/uploads/shop/[A-Za-z0-9._-]+$#',$image)&&(!filter_var($image,FILTER_VALIDATE_URL)||!in_array(strtolower((string)parse_url($image,PHP_URL_SCHEME)),['https','http'],true))))jsonResponse(['success'=>false,'error'=>'Проверьте название, цену и изображение.'],400);
         if($imageData!==''){
             if(!preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$#',$imageData,$matches))jsonResponse(['success'=>false,'error'=>'Поддерживаются только JPG, PNG и WEBP.'],400);
             $binary=base64_decode($matches[2],true);if($binary===false||strlen($binary)>3*1024*1024)jsonResponse(['success'=>false,'error'=>'Фотография повреждена или превышает 3 МБ.'],400);
