@@ -138,10 +138,14 @@ function teacherApi(string $action,array $input): never {
                     FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
                     WHERE h.student_id=? AND h.course_id IN ('.$marks.') ORDER BY h.submitted_at DESC LIMIT 100');
                 $q->execute(array_merge([$studentId],$courseIdsForStudent));$homeworkForStudent=$q->fetchAll();
+                $historyCourseIds=array_column(teacherAllowedCourses($teacher),'id');
+            if($historyCourseIds){
+                $historyMarks=placeholders(count($historyCourseIds));
                 $q=db()->prepare('SELECT se.id,se.starts_at,se.display_date_text,se.display_time_text,se.title,se.status,c.code AS course
                     FROM schedule_entries se JOIN course_catalog c ON c.id=se.course_id
-                    WHERE se.student_id=? AND se.course_id IN ('.$marks.') ORDER BY se.starts_at DESC LIMIT 100');
-                $q->execute(array_merge([$studentId],$courseIdsForStudent));$bookingsForStudent=$q->fetchAll();
+                    WHERE se.student_id=? AND se.course_id IN ('.$historyMarks.') ORDER BY se.starts_at DESC LIMIT 200');
+                $q->execute(array_merge([$studentId],$historyCourseIds));$bookingsForStudent=$q->fetchAll();
+            }
             }
             jsonResponse(['success'=>true,'student'=>$student,'courses'=>$coursesForStudent,'lessons'=>$lessonsForStudent,
                 'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent,'badges'=>$studentBadges,'lesson_count'=>count($lessonsForStudent)]);
@@ -171,8 +175,9 @@ function teacherApi(string $action,array $input): never {
 
         if($action==='teacher_admin_update_booking'){
             $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));$status=trim((string)($input['status']??''));
-            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=array_map('strval',$courseQuery->fetchAll(PDO::FETCH_COLUMN));
-            if($studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Ученик не найден или нет активных предметов.'],404);
+            $teacherBookingCourses=teacherAllowedCourses($teacher);$bookingCourseIds=array_map('strval',array_column($teacherBookingCourses,'id'));
+            $studentQuery=db()->prepare('SELECT id FROM student_profiles WHERE id=? LIMIT 1');$studentQuery->execute([$studentId]);
+            if($studentId===''||!$studentQuery->fetchColumn()||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Ученик или доступные предметы не найдены.'],404);
             if($bookingId===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time)||!in_array($status,['booked','completed','cancelled','missed'],true))jsonResponse(['success'=>false,'error'=>'Проверьте дату, время и статус записи.'],400);
             $q=db()->prepare('SELECT se.id,se.course_id,se.source,se.source_id FROM schedule_entries se WHERE se.id=? AND se.student_id=? LIMIT 1');$q->execute([$bookingId,$studentId]);$booking=$q->fetch();
             if(!$booking||!in_array((string)$booking['course_id'],$bookingCourseIds,true))jsonResponse(['success'=>false,'error'=>'Запись не найдена или нет доступа.'],404);
@@ -193,8 +198,8 @@ function teacherApi(string $action,array $input): never {
         }
         if($action==='teacher_admin_delete_booking'){
             $bookingId=trim((string)($input['bookingId']??''));$studentId=trim((string)($input['studentId']??''));
-            $courseQuery=db()->prepare('SELECT course_id FROM student_courses WHERE student_id=? AND status="active"');$courseQuery->execute([$studentId]);$bookingCourseIds=array_map('strval',$courseQuery->fetchAll(PDO::FETCH_COLUMN));
-            if($bookingId===''||$studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Не выбрана запись или ученик.'],400);
+            $teacherBookingCourses=teacherAllowedCourses($teacher);$bookingCourseIds=array_map('strval',array_column($teacherBookingCourses,'id'));
+            if($bookingId===''||$studentId===''||!$bookingCourseIds)jsonResponse(['success'=>false,'error'=>'Не выбрана запись или нет доступа к предметам.'],400);
             $pdo=db();$pdo->beginTransaction();
             try{
                 $q=$pdo->prepare('SELECT id,course_id,source,source_id,student_id FROM schedule_entries WHERE id=? AND student_id=? AND course_id IN ('.placeholders(count($bookingCourseIds)).') FOR UPDATE');
@@ -748,6 +753,22 @@ function teacherApi(string $action,array $input): never {
         jsonResponse(['success'=>true,'notifications'=>$rows]);
     }
 
+    if($action==='teacher_delete_notification'){
+        $notificationId=trim((string)($input['notificationId']??''));
+        if($notificationId==='')jsonResponse(['success'=>false,'error'=>'Не выбрано уведомление.'],400);
+        $pdo=db();$pdo->beginTransaction();
+        try{
+            $q=$pdo->prepare('SELECT id FROM notifications WHERE id=? FOR UPDATE');$q->execute([$notificationId]);
+            if(!$q->fetch())throw new DomainException('Уведомление уже удалено или не найдено.');
+            $pdo->prepare('DELETE FROM notification_recipients WHERE notification_id=?')->execute([$notificationId]);
+            $pdo->prepare('DELETE FROM notifications WHERE id=?')->execute([$notificationId]);
+            $pdo->commit();
+        }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
+        catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+        audit((string)$teacher['account_id'],'teacher.notification_deleted','notification',$notificationId);
+        jsonResponse(['success'=>true,'deleted'=>true]);
+    }
+
     if($action==='teacher_send_notification'){
         $target=(string)($input['target']??'');
         $title=trim((string)($input['title']??''));
@@ -792,6 +813,24 @@ function teacherApi(string $action,array $input): never {
             'target'=>$target,'course_id'=>$courseId,'recipient_count'=>count($recipientIds)
         ]);
         jsonResponse(['success'=>true,'notificationId'=>$notificationId,'recipientCount'=>count($recipientIds)]);
+    }
+
+    if($action==='teacher_create_manual_booking'){
+        $studentId=trim((string)($input['studentId']??''));$courseCode=normalizeCourse((string)($input['course']??''));$date=trim((string)($input['date']??''));$time=trim((string)($input['time']??''));
+        if($studentId===''||$courseCode===''||!preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date)||!preg_match('/^\\d{2}:\\d{2}$/',$time))jsonResponse(['success'=>false,'error'=>'Выберите ученика, предмет, дату и время.'],400);
+        $allowed=teacherCourseScope($teacher,$courseCode);$courseId=(string)$allowed[0]['id'];
+        $q=db()->prepare('SELECT s.id FROM student_profiles s JOIN student_courses sc ON sc.student_id=s.id WHERE s.id=? AND s.is_active=1 AND sc.course_id=? AND sc.status="active" LIMIT 1');
+        $q->execute([$studentId,$courseId]);if(!$q->fetchColumn())jsonResponse(['success'=>false,'error'=>'Ученик не записан на выбранный предмет или неактивен.'],404);
+        $zone=new DateTimeZone('Europe/Moscow');$dt=DateTimeImmutable::createFromFormat('!Y-m-d H:i',$date.' '.$time,$zone);
+        if(!$dt||$dt->format('Y-m-d H:i')!==$date.' '.$time)jsonResponse(['success'=>false,'error'=>'Некорректная дата или время.'],400);
+        $utcStart=$dt->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $q=db()->prepare('SELECT id FROM schedule_entries WHERE student_id=? AND starts_at=? AND status IN ("booked","completed") LIMIT 1');$q->execute([$studentId,$utcStart]);
+        if($q->fetch())jsonResponse(['success'=>false,'error'=>'У ученика уже есть запись на это время.'],409);
+        $bookingId=uuid();
+        db()->prepare('INSERT INTO schedule_entries(id,student_id,course_id,starts_at,display_date_text,display_time_text,title,source,status) VALUES(?,?,?,?,?,?,?,"manual","booked")')
+            ->execute([$bookingId,$studentId,$courseId,$utcStart,$dt->format('d.m.Y'),$time,'Индивидуальное занятие']);
+        audit((string)$teacher['account_id'],'teacher.manual_booking_created','schedule_entry',$bookingId,['student_id'=>$studentId,'course_id'=>$courseId]);
+        jsonResponse(['success'=>true,'bookingId'=>$bookingId]);
     }
 
     if($action==='teacher_get_schedule'){
