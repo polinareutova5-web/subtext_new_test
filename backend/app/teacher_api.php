@@ -784,6 +784,10 @@ function teacherApi(string $action,array $input): never {
 
     if($action==='teacher_get_schedule'){
         if(!$courseIds)jsonResponse(['success'=>true,'individual'=>[],'groups'=>[]]);
+        // Past booked lessons become completed in the student's permanent history.
+        $pdo=db();
+        $pdo->prepare('UPDATE schedule_entries SET status="completed" WHERE course_id IN ('.placeholders(count($courseIds)).') AND status="booked" AND starts_at<UTC_TIMESTAMP(6)')->execute($courseIds);
+        $pdo->prepare('UPDATE individual_slots i JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id SET i.status="completed" WHERE se.course_id IN ('.placeholders(count($courseIds)).') AND se.status="completed" AND i.status="booked"')->execute($courseIds);
         $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,i.status,i.contact,s.legacy_id AS student_id,s.display_name,c.code AS course
             FROM individual_slots i LEFT JOIN student_profiles s ON s.id=i.booked_by_student_id JOIN course_catalog c ON c.id=i.course_id
             WHERE '.$filter.' AND i.status IN ("available","booked") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
@@ -793,7 +797,7 @@ function teacherApi(string $action,array $input): never {
             FROM group_slots g JOIN course_catalog c ON c.id=g.course_id
             LEFT JOIN group_bookings b ON b.group_slot_id=g.id
             LEFT JOIN student_profiles s ON s.id=b.student_id
-            WHERE g.'.$filter.' GROUP BY g.id ORDER BY g.starts_at LIMIT 300');$q->execute($courseIds);$groups=$q->fetchAll();
+            WHERE g.'.$filter.' AND g.starts_at>=UTC_TIMESTAMP(6) GROUP BY g.id ORDER BY g.starts_at LIMIT 300');$q->execute($courseIds);$groups=$q->fetchAll();
         jsonResponse(['success'=>true,'individual'=>$individual,'groups'=>$groups]);
     }
 
