@@ -120,10 +120,6 @@ function teacherApi(string $action,array $input): never {
             $lessonsForStudent=[];$homeworkForStudent=[];$bookingsForStudent=[];$studentBadges=[];
             if($courseIdsForStudent){
                 $marks=placeholders(count($courseIdsForStudent));
-                db()->prepare('UPDATE schedule_entries SET status="completed" WHERE student_id=? AND course_id IN ('.$marks.') AND status="booked" AND starts_at<UTC_TIMESTAMP(6)')
-                    ->execute(array_merge([$studentId],$courseIdsForStudent));
-                db()->prepare('UPDATE individual_slots i JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id SET i.status="completed" WHERE se.student_id=? AND se.course_id IN ('.$marks.') AND se.status="completed" AND i.status="booked"')
-                    ->execute(array_merge([$studentId],$courseIdsForStudent));
                 $q=db()->prepare('SELECT l.id,l.course_id,l.lesson_number,l.title,l.lesson_url,l.homework_url,l.subject_label,c.code AS course,
                     GROUP_CONCAT(DISTINCT la.student_id) AS assigned_student_ids
                     FROM lessons l JOIN course_catalog c ON c.id=l.course_id
@@ -662,7 +658,7 @@ function teacherApi(string $action,array $input): never {
             if(!$booking||!in_array((string)$booking['course_id'],array_map('strval',$courseIds),true))throw new DomainException('Запись не найдена или нет доступа.');
             $pdo->prepare('UPDATE schedule_entries SET status=? WHERE id=?')->execute([$status,$bookingId]);
             if($booking['source']==='individual_slot'&&$booking['source_id']){
-                $slotStatus=$status==='cancelled'?'cancelled':($status==='completed'||$status==='missed'||strtotime((string)$booking['starts_at'])<time()?'completed':'booked');
+                $slotStatus=$status==='cancelled'?'cancelled':($status==='completed'||$status==='missed'?'completed':'booked');
                 $pdo->prepare('UPDATE individual_slots SET status=? WHERE id=?')->execute([$slotStatus,$booking['source_id']]);
             }
             if($booking['source']==='group_slot'&&$booking['source_id']&&$status==='cancelled'){
@@ -819,10 +815,7 @@ function teacherApi(string $action,array $input): never {
 
     if($action==='teacher_get_schedule'){
         if(!$courseIds)jsonResponse(['success'=>true,'individual'=>[],'groups'=>[]]);
-        // Past booked lessons become completed in the student's permanent history.
         $pdo=db();
-        $pdo->prepare('UPDATE schedule_entries SET status="completed" WHERE course_id IN ('.placeholders(count($courseIds)).') AND status="booked" AND starts_at<UTC_TIMESTAMP(6)')->execute($courseIds);
-        $pdo->prepare('UPDATE individual_slots i JOIN schedule_entries se ON se.source="individual_slot" AND se.source_id=i.id SET i.status="completed" WHERE se.course_id IN ('.placeholders(count($courseIds)).') AND se.status="completed" AND i.status="booked"')->execute($courseIds);
         $q=db()->prepare('SELECT i.id,i.legacy_date_text,i.legacy_time_text,i.starts_at,
             CASE WHEN se.status="booked" THEN "booked" WHEN se.status="completed" THEN "completed" ELSE i.status END AS status,
             i.contact,s.legacy_id AS student_id,s.id AS student_profile_id,s.display_name,c.code AS course,"individual_slot" AS source,se.id AS booking_id
@@ -832,7 +825,7 @@ function teacherApi(string $action,array $input): never {
             WHERE i.course_id IN ('.placeholders(count($courseIds)).') AND i.status IN ("available","booked") AND (se.status IS NULL OR se.status="booked") ORDER BY i.starts_at LIMIT 500');$q->execute($courseIds);$individual=$q->fetchAll();
         $manualQuery=db()->prepare('SELECT se.id,se.display_date_text AS legacy_date_text,se.display_time_text AS legacy_time_text,se.starts_at,se.status,NULL AS contact,s.legacy_id AS student_id,s.id AS student_profile_id,s.display_name,c.code AS course,se.source,se.id AS booking_id
             FROM schedule_entries se JOIN student_profiles s ON s.id=se.student_id JOIN course_catalog c ON c.id=se.course_id
-            WHERE '.$filter.' AND se.source="manual" AND se.status="booked" AND se.starts_at>=UTC_TIMESTAMP(6) ORDER BY se.starts_at LIMIT 500');
+            WHERE '.$filter.' AND se.source="manual" AND se.status="booked" ORDER BY se.starts_at LIMIT 500');
         $manualQuery->execute($courseIds);$individual=array_merge($individual,$manualQuery->fetchAll());
         usort($individual,static fn($a,$b)=>strcmp((string)$a['starts_at'],(string)$b['starts_at']));
         $q=db()->prepare('SELECT g.id,g.title,g.legacy_date_text,g.legacy_time_text,g.starts_at,g.capacity,g.status,g.legacy_booked_count,c.code AS course,
