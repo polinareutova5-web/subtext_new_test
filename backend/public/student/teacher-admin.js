@@ -659,22 +659,23 @@ async function teacherOpenStudentCard(studentId) {
     const inlineEdit = (button, currentValue, type, save) => {
       const wrapper = button.closest(".student-editable");
       const valueElement = wrapper?.querySelector(".student-inline-value");
-      if (!wrapper || !valueElement || wrapper.querySelector("form")) return;
-      valueElement.hidden = true;
+      if (!wrapper || !valueElement || button.dataset.inlineEditing === "1") return;
+      wrapper.querySelectorAll(".student-inline-form").forEach(existing => existing.remove());
+      button.dataset.inlineEditing = "1";
       button.hidden = true;
       const form = document.createElement("div");
       form.className = "student-inline-form";
       const inputType = type === "url" ? "text" : type;
       form.innerHTML = '<input class="student-inline-input" type="' + inputType + '"' + (type === "url" ? ' inputmode="url" placeholder="https://…"' : '') + ' value="' + esc(currentValue ?? "") + '" aria-label="Новое значение"><button type="button" class="student-inline-save">Сохранить</button><button type="button" class="student-inline-cancel">Отмена</button>';
-      wrapper.appendChild(form);
+      valueElement.replaceWith(form);
       const input = form.querySelector("input");
       const cancel = form.querySelector(".student-inline-cancel");
       const submit = form.querySelector(".student-inline-save");
       input.focus(); input.select?.();
       cancel.addEventListener("click", () => {
-        form.remove();
-        valueElement.hidden = false;
+        form.replaceWith(valueElement);
         button.hidden = false;
+        button.dataset.inlineEditing = "0";
       });
       const saveValue = async () => {
         if (submit.disabled) return;
@@ -683,6 +684,7 @@ async function teacherOpenStudentCard(studentId) {
           let nextValue = input.value.trim();
           if (type === "url" && nextValue && !/^https?:\/\//i.test(nextValue)) nextValue = "https://" + nextValue;
           await save(nextValue);
+          button.dataset.inlineEditing = "0";
           await teacherOpenStudentCard(studentId);
         } catch (e) { submit.disabled = false; submit.textContent = "Сохранить"; alert(e.message); }
       };
@@ -874,7 +876,11 @@ async function teacherOpenStudentCard(studentId) {
     .student-lesson-resource a.student-resource-button:hover{color:#103f70!important;filter:brightness(1.03);transform:translateY(-1px)}
     .student-resource-missing{font-size:10px;color:#91a2b3}
     .student-lesson-tile .student-inline-form{grid-column:1/-1}
-    .student-detail-item .student-inline-form{grid-column:1/-1}
+.student-detail-item .student-inline-form{grid-column:1/-1}
+    .student-detail-stats .student-inline-form{display:flex;flex-wrap:wrap;gap:6px;grid-column:1/-1;min-width:0}
+    .student-detail-stats .student-inline-input{flex:1 1 100%;width:100%;min-width:0;box-sizing:border-box}
+    .student-detail-stats .student-inline-form button{flex:1 1 auto;min-width:0}
+    .student-detail-stats a.student-resource-button{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border:1px solid #b8d7f3;border-radius:10px;background:#e4f4ff;color:#164d83;font-weight:700;text-decoration:none}
     @media(max-width:980px){.student-lesson-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
     @media(max-width:700px){.student-lesson-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:420px){.student-lesson-grid{grid-template-columns:1fr}}
