@@ -138,14 +138,14 @@ function teacherApi(string $action,array $input): never {
                     FROM homework_submissions h JOIN course_catalog c ON c.id=h.course_id
                     WHERE h.student_id=? AND h.course_id IN ('.$marks.') ORDER BY h.submitted_at DESC LIMIT 100');
                 $q->execute(array_merge([$studentId],$courseIdsForStudent));$homeworkForStudent=$q->fetchAll();
-                $historyCourseIds=array_column(teacherAllowedCourses($teacher),'id');
+            }
+            $historyCourseIds=array_column(teacherAllowedCourses($teacher),'id');
             if($historyCourseIds){
                 $historyMarks=placeholders(count($historyCourseIds));
                 $q=db()->prepare('SELECT se.id,se.starts_at,se.display_date_text,se.display_time_text,se.title,se.status,c.code AS course
                     FROM schedule_entries se JOIN course_catalog c ON c.id=se.course_id
                     WHERE se.student_id=? AND se.course_id IN ('.$historyMarks.') ORDER BY se.starts_at DESC LIMIT 200');
                 $q->execute(array_merge([$studentId],$historyCourseIds));$bookingsForStudent=$q->fetchAll();
-            }
             }
             jsonResponse(['success'=>true,'student'=>$student,'courses'=>$coursesForStudent,'lessons'=>$lessonsForStudent,
                 'homework'=>$homeworkForStudent,'bookings'=>$bookingsForStudent,'badges'=>$studentBadges,'lesson_count'=>count($lessonsForStudent)]);
