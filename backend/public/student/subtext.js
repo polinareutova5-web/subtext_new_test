@@ -1327,11 +1327,11 @@ async function submitHomework(event) {
     form.reset();
     const fileNameEl=document.getElementById("homework-file-name");if(fileNameEl)fileNameEl.textContent="";
     renderHomeworkCourseOptions();
-    loadHomeworkHistory();
+
   } catch(err) {
     console.error(err);
     status.textContent="Отправлено файлов: "+sent+". "+(err.message||"Ошибка при отправке. Остальные файлы можно отправить позже.");
-    loadHomeworkHistory();
+
   } finally {button.disabled=false;}
 }
 window.submitHomework = submitHomework;
