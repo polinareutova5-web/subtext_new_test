@@ -1,7 +1,9 @@
 /* Structured teacher management controls; all writes are authorized by the PHP API. */
 const teacherAdminBaseLoadTab = window.loadTab;
 
+async function refreshOrdersBadge(){const badge=document.getElementById("orders-new-indicator");if(!badge)return;try{const d=await api("teacher_get_orders",{course:course()});const count=(d.orders||[]).filter(o=>String(o.status).toLocaleLowerCase("ru")==="новый").length;badge.hidden=count===0;badge.textContent=count>9?"9+":String(count);badge.setAttribute("aria-label",count+" новых заказов");}catch(e){badge.hidden=true;}}
 window.loadTab = async function () {
+  refreshOrdersBadge();
   if (activeTab === "student-management") { await teacherRenderStudentManagement(); return; }
   if (activeTab === "admin") { await teacherRenderAdmin(); return; }
   if (activeTab === "homework") {
@@ -9,22 +11,19 @@ window.loadTab = async function () {
     document.getElementById("section-title").textContent = "Домашние задания";
     root.innerHTML = '<div class="empty">Загружаем работы…</div>';
     try {
-      const [data, content] = await Promise.all([api("teacher_get_homework", {course:course()}), api("teacher_get_content", {course:course()})]);
-      const lessons = content.lessons || [];
+      const data = await api("teacher_get_homework", {course:course()});
       const pending = (data.homework || []).filter(h => h.status === "На проверке");
       const reviewed = (data.homework || []).filter(h => ["Проверено","Не принято"].includes(h.status));
       const fileLink = h => h.has_private_file ? '../api/homework-file.php?id=' + encodeURIComponent(h.id) : (h.legacy_file_url || '');
       const renderPending = h => {
-        const options = lessons.filter(l => l.course === h.course && (!l.assigned_student_ids || String(l.assigned_student_ids).split(',').includes(h.student_profile_id))).map(l => '<option value="' + esc(l.id) + '"' + (String(l.lesson_number) === String(h.lesson_number) ? ' selected' : '') + '>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</option>').join('');
         const link = fileLink(h);
-        return '<article class="item"><div class="toolbar"><span class="status">На проверке</span><small>' + esc(h.course) + ' · урок ' + esc(h.lesson_number) + '</small></div><h3>' + esc(h.display_name) + ' · ID ' + esc(h.student_id) + '</h3><p>' + esc(h.comment || "Без комментария") + '</p><p>' + esc(h.submitted_at) + (h.file_name ? ' · ' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(h.file_name) + '</a>' : esc(h.file_name)) : '') + '</p><label>Прикрепить к уроку</label><select data-hw-lesson="' + esc(h.id) + '"><option value="">Выберите урок</option>' + options + '</select><textarea data-hw-feedback="' + esc(h.id) + '" placeholder="Комментарий преподавателя">' + esc(h.teacher_feedback || '') + '</textarea><div class="toolbar"><button data-hw-accept="' + esc(h.id) + '">✓ Принять · +10 монет</button><button data-hw-reject="' + esc(h.id) + '">Не принять</button><button class="danger" data-hw-delete="' + esc(h.id) + '">Удалить</button></div></article>';
+        return '<article class="item"><div class="toolbar"><span class="status">На проверке</span><small>' + esc(h.course) + ' · урок ' + esc(h.lesson_number) + '</small></div><h3>' + esc(h.display_name) + ' · ID ' + esc(h.student_id) + '</h3><p>' + esc(h.comment || "Без комментария") + '</p><p>' + esc(h.submitted_at) + (h.file_name ? ' · ' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(h.file_name) + '</a>' : esc(h.file_name)) : '') + '</p><textarea data-hw-feedback="' + esc(h.id) + '" placeholder="Комментарий преподавателя">' + esc(h.teacher_feedback || '') + '</textarea><div class="toolbar"><button data-hw-accept="' + esc(h.id) + '">✓ Принять · +10 монет</button><button data-hw-reject="' + esc(h.id) + '">Не принять</button><button class="danger" data-hw-delete="' + esc(h.id) + '">Удалить</button></div></article>';
       };
       const renderReviewed = h => { const link=fileLink(h); return '<article class="item"><div class="toolbar"><span class="status">' + esc(h.status) + '</span><small>' + esc(h.course) + ' · урок ' + esc(h.lesson_number) + '</small></div><h3>' + esc(h.display_name) + ' · ID ' + esc(h.student_id) + '</h3><p>' + (link ? '<a href="' + esc(link) + '" target="_blank" rel="noopener">' + esc(h.file_name || 'Открыть файл') + '</a>' : esc(h.file_name || 'Файл')) + ' · ' + esc(h.coins_awarded || 0) + ' монет начислено</p>' + (h.teacher_feedback ? '<p>' + esc(h.teacher_feedback) + '</p>' : '') + '</article>'; };
       root.innerHTML = '<h3>Новые работы (' + pending.length + ')</h3>' + (pending.length ? pending.map(renderPending).join('') : '<div class="empty">Новых работ нет.</div>') + '<h3>Проверенные работы</h3>' + (reviewed.length ? reviewed.map(renderReviewed).join('') : '<div class="empty">Проверенных работ пока нет.</div>');
       root.querySelectorAll('[data-hw-accept]').forEach(b => b.addEventListener('click', async () => {
-        const id=b.dataset.hwAccept, lessonId=root.querySelector('[data-hw-lesson="' + id + '"]').value;
-        if(!lessonId){alert('Выберите урок, к которому прикрепить работу.');return;}
-        try { const result=await api('teacher_review_homework',{homeworkId:id,status:'Проверено',lessonId,feedback:root.querySelector('[data-hw-feedback="' + id + '"]').value}); alert('Работа принята. Начислено ' + (result.coinsAwarded || 10) + ' монет.'); await loadTab(); }
+        const id=b.dataset.hwAccept;
+        try { const result=await api('teacher_review_homework',{homeworkId:id,status:'Проверено',feedback:root.querySelector('[data-hw-feedback="' + id + '"]').value}); alert('Работа принята. Начислено ' + (result.coinsAwarded || 10) + ' монет.'); await loadTab(); }
         catch(e){alert(e.message);}
       }));
       root.querySelectorAll('[data-hw-reject]').forEach(b => b.addEventListener('click', async () => {
@@ -48,10 +47,10 @@ window.loadTab = async function () {
     try {
       const data = await api("teacher_get_orders", {course: course()});
       root.innerHTML = data.orders.length ? data.orders.map(o =>
-        '<article class="item"><h3>' + esc(o.item_title) + '</h3><p>' + esc(o.display_name) +
+        '<article class="item order-admin-card"><div class="order-admin-info"><h3>' + esc(o.item_title) + '</h3><p>' + esc(o.display_name) +
         ' · ID ' + esc(o.student_id) + ' · ' + esc(o.course) + '</p><small>' +
         esc(o.price) + ' монет · ' + esc(o.created_at) + ' · ' + esc(o.status) +
-        '</small><button data-order-id="' + esc(o.id) + '" data-order-status="' + esc(o.status) + '">Изменить статус</button></article>'
+        '</small></div><div class="order-admin-actions"><button data-order-id="' + esc(o.id) + '" data-order-status="' + esc(o.status) + '">Изменить статус</button></div></article>'
       ).join("") : '<div class="empty">Заказов пока нет.</div>';
       root.querySelectorAll("[data-order-id]").forEach(b => b.addEventListener("click", () => teacherChangeOrder(b.dataset.orderId, b.dataset.orderStatus)));
     } catch (e) { root.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
@@ -90,11 +89,11 @@ window.loadTab = async function () {
       const editor=root.querySelector("#shop-editor");
       const openForm=(item={})=>{
         editor.classList.remove("hidden");
-        editor.innerHTML='<h3>'+(item.id?"Изменить товар":"Добавить товар")+'</h3><form id="shop-form" class="admin-form"><label>Название товара</label><input name="title" maxlength="255" required value="'+esc(item.title||"")+'"><label>Цена в монетах</label><input name="price" type="number" min="0" step="1" required value="'+esc(item.price??0)+'"><label>Фотография товара</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><label>Или ссылка на изображение</label><input name="imageUrl" type="url" placeholder="https://…" value="'+esc(item.image_url||"")+'"><div class="admin-hint">Можно загрузить JPG, PNG или WEBP до 3 МБ либо вставить ссылку на изображение (например, Imgur). Загруженное фото имеет приоритет.</div><img id="shop-photo-preview" class="shop-form-preview'+(item.image_url?"":" hidden")+'" src="'+esc(item.image_url||"")+'" alt="Предпросмотр товара"><div class="toolbar"><button type="submit">Сохранить</button><button type="button" class="danger" id="shop-cancel">Отмена</button>'+(item.id?'<button type="button" class="danger" id="shop-delete">Удалить товар</button>':"")+'</div><p id="shop-form-status" class="admin-hint"></p></form>';
+        editor.innerHTML='<h3>'+(item.id?"Изменить товар":"Добавить товар")+'</h3><form id="shop-form" class="admin-form"><label>Название товара</label><input name="title" maxlength="255" required value="'+esc(item.title||"")+'"><label>Цена в монетах</label><input name="price" type="number" min="0" step="1" required value="'+esc(item.price??0)+'"><label>Фотография товара</label><input name="photo" type="file" accept="image/jpeg,image/png,image/webp"><div class="admin-hint">Загрузите фотографию в формате JPG, PNG или WEBP размером до 3 МБ.</div><img id="shop-photo-preview" class="shop-form-preview'+(item.image_url?"":" hidden")+'" src="'+esc(item.image_url||"")+'" alt="Предпросмотр товара"><div class="toolbar"><button type="submit">Сохранить</button><button type="button" class="danger" id="shop-cancel">Отмена</button>'+(item.id?'<button type="button" class="danger" id="shop-delete">Удалить товар</button>':"")+'</div><p id="shop-form-status" class="admin-hint"></p></form>';
         const form=editor.querySelector("#shop-form"),photo=form.elements.photo,preview=editor.querySelector("#shop-photo-preview");
         photo.onchange=()=>{const file=photo.files&&photo.files[0];if(!file)return;if(file.size>3*1024*1024){photo.value="";editor.querySelector("#shop-form-status").textContent="Фото больше 3 МБ.";return;}preview.src=URL.createObjectURL(file);preview.classList.remove("hidden");};
         editor.querySelector("#shop-cancel").onclick=()=>{editor.classList.add("hidden");editor.innerHTML="";};
-        form.onsubmit=async event=>{event.preventDefault();const btn=form.querySelector('[type="submit"]'),status=editor.querySelector("#shop-form-status");btn.disabled=true;status.textContent="Сохраняем…";try{let imageData="";const file=photo.files&&photo.files[0];if(file){imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Не удалось прочитать фотографию."));reader.readAsDataURL(file);});}await api("teacher_save_shop_item",{course:course(),id:item.id||undefined,title:form.elements.title.value.trim(),price:Number(form.elements.price.value),imageData,imageUrl:form.elements.imageUrl.value.trim()||item.image_url||"",isActive:true});await loadTab();}catch(e){status.textContent=e.message;btn.disabled=false;}};
+        form.onsubmit=async event=>{event.preventDefault();const btn=form.querySelector('[type="submit"]'),status=editor.querySelector("#shop-form-status");btn.disabled=true;status.textContent="Сохраняем…";try{let imageData="";const file=photo.files&&photo.files[0];if(file){imageData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Не удалось прочитать фотографию."));reader.readAsDataURL(file);});}await api("teacher_save_shop_item",{course:course(),id:item.id||undefined,title:form.elements.title.value.trim(),price:Number(form.elements.price.value),imageData,imageUrl:item.image_url||"",isActive:true});await loadTab();}catch(e){status.textContent=e.message;btn.disabled=false;}};
         const del=editor.querySelector("#shop-delete");if(del)del.onclick=async()=>{if(!confirm("Удалить этот товар из магазина?"))return;try{await api("teacher_save_shop_item",{course:course(),id:item.id,operation:"delete"});await loadTab();}catch(e){alert(e.message);}};
         editor.scrollIntoView({behavior:"smooth",block:"nearest"});
       };
@@ -596,7 +595,7 @@ async function teacherOpenStudentCard(studentId) {
     const homeworkRows = d.homework.map(h => {
       const lessonOptions = d.lessons.filter(l => l.course === h.course).map(l => '<option value="' + esc(l.id) + '"' + (String(h.accepted_lesson_id || '') === String(l.id) ? ' selected' : '') + '>Урок ' + esc(l.lesson_number) + (l.title ? ' · ' + esc(l.title) : '') + '</option>').join("");
       const association = h.status === "Проверено" ? '<div class="toolbar"><select data-homework-lesson="' + esc(h.id) + '"><option value="">Не прикреплять к уроку</option>' + lessonOptions + '</select><button type="button" data-save-homework-lesson="' + esc(h.id) + '">Сохранить привязку</button></div>' : '<small class="admin-hint">Привязать к уроку можно после принятия работы.</small>';
-      return '<article class="student-detail-item"><strong>Урок ' + esc(h.lesson_number) + ' · ' + esc(h.course) + '</strong><div class="admin-hint">' + esc(h.submitted_at) + ' · ' + esc(h.status) + '</div><p>' + esc(h.comment || "Без комментария") + '</p>' + (h.teacher_feedback ? '<small>Комментарий преподавателя: ' + esc(h.teacher_feedback) + '</small>' : '') + association + '</article>';
+      return '';
     }).join("");
     const bookingRows = d.bookings.map(b => { const dateParts=String(b.display_date_text||"").match(/^(\d{1,2})[.](\d{1,2})[.](\d{4})$/); const dateValue=dateParts?dateParts[3]+"-"+dateParts[2].padStart(2,"0")+"-"+dateParts[1].padStart(2,"0"):String(b.starts_at||"").slice(0,10); const timeValue=String(b.display_time_text||b.starts_at||"").match(/(\d{2}):(\d{2})/)?.[0]||"12:00"; const label=b.status==="cancelled"?"Отменено":b.status==="missed"?"Пропущено":new Date(b.starts_at).getTime()<Date.now()?"Состоялось":"Предстоит"; return '<article class="student-detail-item"><strong>'+esc(b.display_date_text||b.starts_at)+' · '+esc(b.display_time_text||"") + '</strong><div class="admin-hint">'+esc(b.course)+' · '+esc(label)+'</div><details class="booking-edit"><summary class="student-edit-icon" title="Изменить запись">✎ Изменить</summary><form class="admin-form" data-booking-form="'+esc(b.id)+'"><label>Дата</label><input name="date" type="date" required value="'+esc(dateValue)+'"><label>Время</label><input name="time" type="time" required value="'+esc(timeValue)+'"><label>Статус</label><select name="status"><option value="booked" '+(b.status==="booked"?"selected":"")+'>Состоялось / предстоит</option><option value="missed" '+(b.status==="missed"?"selected":"")+'>Пропущено</option><option value="cancelled" '+(b.status==="cancelled"?"selected":"")+'>Отменено</option></select><div class="toolbar"><button type="submit">Сохранить</button><button type="button" class="danger" data-booking-delete="'+esc(b.id)+'">Удалить запись</button></div></form></details></article>'; }).join("");
     root.innerHTML = '<div class="student-card-toolbar"><button type="button" id="student-back">← Все ученики</button><button type="button" class="danger" id="student-reset-password">Сбросить пароль</button></div>' +
@@ -609,7 +608,7 @@ async function teacherOpenStudentCard(studentId) {
       '<details class="student-lesson-tools" id="student-lesson-tools"><div class="student-lesson-tools-inner"><h4>Новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
       '<label>Предмет</label><select name="course" required>' + courseOptions + '</select><label>Номер урока</label><input name="number" required placeholder="Например, 1"><label>Название</label><input name="title" placeholder="Тема урока"><label>Ссылка на презентацию</label><input name="lessonUrl" type="url" placeholder="https://…"><label>Ссылка на домашнее задание</label><input name="homeworkUrl" type="url" placeholder="https://…"><button type="submit">Создать и назначить ученику</button></form>' +
       '<h4>Назначить существующий урок</h4><div class="toolbar"><select id="existing-lesson-course">' + courseOptions + '</select><select id="existing-lesson-choice"><option value="">Сначала выберите предмет</option></select><button type="button" id="assign-existing-lesson">Назначить</button></div></div></details></section>' +
-      '<section class="student-detail-section"><h3>История домашних заданий</h3>' + (homeworkRows || '<div class="admin-hint">Отправленных работ пока нет.</div>') + '</section>' +
+      '' +
       '<section class="student-detail-section"><h3>История записей на занятия</h3>' + (bookingRows || '<div class="admin-hint">Записей пока нет.</div>') + '</section>';
     document.getElementById("student-back").addEventListener("click", () => loadTab());
     root.querySelectorAll("[data-student-badge]").forEach(input => input.addEventListener("change", async () => {
@@ -697,15 +696,6 @@ async function teacherOpenStudentCard(studentId) {
     });
     root.querySelectorAll("[data-booking-form]").forEach(form => form.addEventListener("submit",async event=>{event.preventDefault();const b=form.querySelector('[type="submit"]');b.disabled=true;try{await api("teacher_admin_update_booking",{studentId:s.id,bookingId:form.dataset.bookingForm,date:form.elements.date.value,time:form.elements.time.value,status:form.elements.status.value});await teacherOpenStudentCard(studentId);}catch(e){b.disabled=false;alert(e.message);}}));
     root.querySelectorAll("[data-booking-delete]").forEach(button=>button.addEventListener("click",async()=>{if(!confirm("Удалить эту запись из истории ученика?"))return;button.disabled=true;try{await api("teacher_admin_delete_booking",{studentId:s.id,bookingId:button.dataset.bookingDelete});await teacherOpenStudentCard(studentId);}catch(e){button.disabled=false;alert(e.message);}}));
-    root.querySelectorAll("[data-save-homework-lesson]").forEach(button => button.addEventListener("click", async () => {
-      const homeworkId = button.dataset.saveHomeworkLesson;
-      const lessonId = root.querySelector('[data-homework-lesson="' + homeworkId + '"]').value;
-      try {
-        const homework = d.homework.find(h => String(h.id) === String(homeworkId));
-        await api("teacher_admin_update_homework_lesson", {homeworkId,lessonId,course:homework?.course || ""});
-        await teacherOpenStudentCard(studentId);
-      } catch (e) { alert(e.message); }
-    }));
     document.getElementById("student-avatar-file").addEventListener("change", async event => {
       const file = event.target.files && event.target.files[0]; if (!file) return;
       const status = document.getElementById("student-avatar-status");
