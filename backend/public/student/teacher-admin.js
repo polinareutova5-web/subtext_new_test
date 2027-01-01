@@ -229,7 +229,7 @@ window.teacherRenderScheduleCalendar = async function(root) {
     shell.innerHTML='<div><div class="schedule-month"><button type="button" id="schedule-prev" aria-label="Предыдущий месяц">‹</button><strong>'+month.toLocaleDateString("ru-RU",{month:"long",year:"numeric"})+'</strong><button type="button" id="schedule-next" aria-label="Следующий месяц">›</button></div><div class="schedule-week">'+week.map(x=>'<span>'+x+'</span>').join("")+'</div><div class="schedule-days">'+cells+'</div><p class="admin-hint schedule-weekend-note">Зелёная отметка — свободные слоты, синяя — занятые, лиловая линия — групповые занятия.</p></div>'+
       '<div class="schedule-side"><h3>'+titleDate(selectedDate)+'</h3><div class="schedule-slots-list">'+(slotHtml+groupHtml||'<p class="admin-hint">На этот день пока нет слотов.</p>')+'</div>'+
       '<div class="schedule-add-wrap manual-booking-wrap"><button type="button" class="schedule-add-toggle" id="manual-booking-toggle" aria-expanded="false"><span>Записать ученика вручную</span><span class="schedule-add-action">＋ Записать</span></button><form id="manual-booking-form" class="schedule-form schedule-individual-form" hidden style="display:none"><label>Ученик</label><select name="studentId" required><option value="">Выберите ученика</option></select><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" required><label>Время</label><input type="time" name="time" step="900" value="10:00" required><button type="submit">Подтвердить запись</button></form></div>'+
-      '<div class="schedule-add-wrap"><button type="button" class="schedule-add-toggle" id="calendar-individual-toggle" aria-expanded="false"><span>Добавить индивидуальные слоты</span><span class="schedule-add-action">＋ Добавить</span></button><form id="calendar-slot-form" class="schedule-form schedule-individual-form" hidden style="display:none"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" readonly><div id="calendar-times"></div><button type="button" id="calendar-add-time">＋ Добавить время</button><button type="submit">Сохранить слоты</button></form></div>'+
+      '<div class="schedule-add-wrap"><button type="button" class="schedule-add-toggle" id="calendar-individual-toggle" aria-expanded="false"><span>Добавить индивидуальные слоты</span><span class="schedule-add-action">＋ Добавить</span></button><form id="calendar-slot-form" class="schedule-form schedule-individual-form" hidden style="display:none"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" required><div id="calendar-times"></div><button type="button" id="calendar-add-time">＋ Добавить время</button><button type="submit">Сохранить слоты</button></form></div>'+
       '<div class="schedule-group-wrap"><button type="button" class="schedule-add-toggle" id="calendar-group-toggle" aria-expanded="false"><span>Групповое занятие</span><span class="schedule-add-action">＋ Добавить</span></button><form id="calendar-group-form" class="schedule-form schedule-group-form" hidden style="display:none"><label>Дата</label><input type="date" name="date" value="'+selectedDate+'" required><label>Время</label><input type="time" name="time" step="900" value="10:00" required><label>Название занятия</label><input type="text" name="title" maxlength="255" placeholder="Например, разговорный клуб" required><label>Количество мест</label><input type="number" name="capacity" min="1" max="100" step="1" value="4" required><button type="submit">Сохранить групповое занятие</button></form></div></div>';
     shell.querySelectorAll("[data-edit-individual]").forEach(b=>b.addEventListener("click",async()=>{const date=prompt("Новая дата (ГГГГ-ММ-ДД):",b.dataset.date);if(date===null)return;const time=prompt("Новое время (ЧЧ:ММ):",b.dataset.time);if(time===null)return;try{await api("teacher_save_individual_slot",{course:course(),id:b.dataset.editIndividual,date,time});await loadTab();}catch(e){alert(e.message);}}));
     shell.querySelectorAll("[data-edit-booking]").forEach(b=>b.addEventListener("click",async()=>{const date=prompt("Новая дата (ГГГГ-ММ-ДД):",b.dataset.date);if(date===null)return;const time=prompt("Новое время (ЧЧ:ММ):",b.dataset.time);if(time===null)return;try{await api("teacher_admin_update_booking",{bookingId:b.dataset.editBooking,studentId:b.dataset.student,date,time,status:"booked"});await loadTab();}catch(e){alert(e.message);}}));
@@ -245,7 +245,7 @@ window.teacherRenderScheduleCalendar = async function(root) {
     const rows=shell.querySelector("#calendar-times");
     const addTime=(value="10:00")=>{const row=document.createElement("div");row.className="schedule-time-row";row.innerHTML='<input type="time" step="900" value="'+value+'" required><button type="button" aria-label="Убрать время">Убрать</button>';row.querySelector("button").onclick=()=>row.remove();rows.appendChild(row);};
     addTime("10:00");addTime("11:00");shell.querySelector("#calendar-add-time").onclick=()=>addTime();
-    shell.querySelector("#calendar-slot-form").onsubmit=async e=>{e.preventDefault();const times=[...rows.querySelectorAll('input[type="time"]')].map(x=>x.value).filter(Boolean);if(!times.length){alert("Добавьте хотя бы одно время.");return;}try{const result=await api("teacher_save_individual_slots",{course:course(),date:selectedDate,times});alert("Создано слотов: "+result.created.length+". Уже существовало: "+result.skipped.length+".");await loadTab();}catch(err){alert(err.message);}};
+    shell.querySelector("#calendar-slot-form").onsubmit=async e=>{e.preventDefault();const date=shell.querySelector('#calendar-slot-form [name="date"]').value;const times=[...rows.querySelectorAll('input[type="time"]')].map(x=>x.value).filter(Boolean);if(!date){alert("Укажите дату.");return;}if(!times.length){alert("Добавьте хотя бы одно время.");return;}try{const result=await api("teacher_save_individual_slots",{course:course(),date,times});alert("Создано слотов: "+result.created.length+". Уже существовало: "+result.skipped.length+".");await loadTab();}catch(err){alert(err.message);}};
     const manualToggle=shell.querySelector("#manual-booking-toggle"),manualForm=shell.querySelector("#manual-booking-form");
     manualToggle.onclick=async()=>{manualForm.hidden=!manualForm.hidden;manualForm.style.display=manualForm.hidden?"none":"grid";manualToggle.setAttribute("aria-expanded",String(!manualForm.hidden));manualToggle.querySelector(".schedule-add-action").textContent=manualForm.hidden?"＋ Записать":"− Свернуть";if(!manualForm.hidden){manualForm.elements.date.value=selectedDate;const select=manualForm.elements.studentId;select.innerHTML='<option value="">Загружаем учеников…</option>';try{const students=await api("teacher_get_students",{course:course()});select.innerHTML='<option value="">Выберите ученика</option>'+(students.students||[]).map(s=>'<option value="'+esc(s.id)+'">'+esc(s.display_name)+' · ID '+esc(s.legacy_id)+'</option>').join("");if(!students.students?.length)select.innerHTML='<option value="">Нет учеников по выбранному предмету</option>';}catch(err){select.innerHTML='<option value="">Не удалось загрузить список</option>';alert(err.message);}}};
     manualForm.onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,button=f.querySelector('[type="submit"]');button.disabled=true;try{await api("teacher_create_manual_booking",{course:course(),studentId:f.elements.studentId.value,date:f.elements.date.value,time:f.elements.time.value});alert("Ученик записан на занятие.");await loadTab();}catch(err){alert(err.message);button.disabled=false;}};
@@ -480,7 +480,6 @@ window.teacherRenderAdmin = async function () {
       <div class="admin-grid">
         <section class="admin-section">
           <h3>Новый предмет</h3>
-          <p class="admin-hint">Добавляй сюда предметы, которых пока нет в списке. После создания они появятся в кабинетах и при назначении ученикам.</p>
           <form id="admin-course-form" class="admin-form">
             <label>Системный код (например, chemistry2)</label><input name="code" required pattern="[a-z][a-z0-9_-]{1,63}" placeholder="chemistry2">
             <label>Название для кабинета</label><input name="name" required maxlength="120" placeholder="Химия — дополнительный курс">
@@ -489,7 +488,6 @@ window.teacherRenderAdmin = async function () {
         </section>
         <section class="admin-section">
           <h3>Добавить ученика</h3>
-          <p class="admin-hint">Ученик получит логин по своему ID и временный пароль. При первом входе он задаст собственный пароль.</p>
           <form id="admin-student-form" class="admin-form">
             <label>ID ученика (будет логином)</label><input name="legacyId" required maxlength="100" placeholder="Например, 1042">
             <label>Имя ученика</label><input name="displayName" required maxlength="190" placeholder="Имя Фамилия">
@@ -504,11 +502,9 @@ window.teacherRenderAdmin = async function () {
             <label>Предмет</label><select name="courseCode" required>${courseOptions}</select>
             <button type="submit" ${data.students.length && data.courses.length ? "" : "disabled"}>Назначить предмет</button>
           </form>
-          <p class="admin-hint">Повторное назначение не создаёт дубликат связи.</p>
         </section>
         <section class="admin-section">
           <h3>Создать преподавателя</h3>
-          <p class="admin-hint">Логин можно сделать удобным: имя, фамилия или рабочий email. Временный пароль будет показан один раз.</p>
           <form id="admin-teacher-form" class="admin-form">
             <label>Логин</label><input name="login" required maxlength="190" placeholder="teacher.name">
             <label>Имя преподавателя</label><input name="displayName" required maxlength="190" placeholder="Имя Фамилия">
@@ -518,7 +514,6 @@ window.teacherRenderAdmin = async function () {
           </form>
         </section>
       </div>
-      <section class="admin-section"><h3>Предметы в системе</h3><div class="admin-list">${data.courses.map(c => '<div class="admin-list-item"><strong>' + esc(c.name) + '</strong> <span class="status">' + esc(c.code) + '</span></div>').join("") || '<p class="admin-hint">Пока нет предметов.</p>'}</div></section>
       <div class="admin-grid">
         <section class="admin-section"><h3>Ученики (${data.students.length})</h3><div class="admin-list">${students || '<p class="admin-hint">Учеников пока нет.</p>'}</div></section>
         <section class="admin-section"><h3>Преподаватели (${data.teachers.length})</h3><div class="admin-list">${teachers || '<p class="admin-hint">Аккаунты преподавателей ещё не созданы.</p>'}</div></section>
