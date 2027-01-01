@@ -780,7 +780,8 @@ function renderCalendar() {
   }
 
   const now = new Date();
-  const scheduleList = items.filter(item => item.startDate.getTime() >= now.getTime());
+  // Past booked lessons remain visible until the teacher marks them completed.
+  const scheduleList = items.filter(item => item.status !== "completed");
   upcomingEl.innerHTML = scheduleList.length
     ? scheduleList.map(item => `
       <button type="button" class="upcoming-item" onclick="openLessonCard('${escapeAttr(item.id)}')">
