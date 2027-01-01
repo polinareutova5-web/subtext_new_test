@@ -108,6 +108,7 @@ window.loadTab = async function () {
     const root = document.getElementById("content");
     try { await teacherRenderScheduleCalendar(root); }
     catch (error) { const note=document.createElement("p"); note.className="error"; note.textContent="Не удалось загрузить календарь: "+error.message; root.prepend(note); }
+    return;
   }
 
   if (activeTab === "students") {
