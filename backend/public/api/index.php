@@ -137,33 +137,6 @@ function cabinetPayload(array $student, array $enrollments): array {
             }
         }
 
-        $q=$pdo->prepare('SELECT h.id,h.course_id,h.lesson_number,h.accepted_lesson_id,h.file_name,h.file_url,h.storage_path,h.status,h.comment,h.teacher_feedback,h.submitted_at FROM homework_submissions h WHERE h.student_id=? AND h.course_id IN ('.placeholders(count($courseIds)).') AND h.status<>"Удалено" ORDER BY h.submitted_at DESC');
-        $q->execute(array_merge([$student['student_id']],$courseIds));
-        $submittedHomework=[];
-        foreach($q->fetchAll() as $hw){
-            $downloadUrl=!empty($hw['storage_path'])?'../api/student-homework-file.php?id='.rawurlencode($hw['id']):((string)($hw['file_url']??''));
-            $scheme=strtolower((string)parse_url($downloadUrl,PHP_URL_SCHEME));
-            if(!str_starts_with($downloadUrl,'../api/')&&!in_array($scheme,['https','http'],true))continue;
-            $submittedAt='';
-            if(!empty($hw['submitted_at'])){
-                $submittedAt=(new DateTimeImmutable((string)$hw['submitted_at'],new DateTimeZone('UTC')))
-                    ->setTimezone(new DateTimeZone(appConfig()['timezone']))->format('d.m.Y H:i');
-            }
-            $submittedHomework[]=['id'=>$hw['id'],'courseId'=>$hw['course_id'],'lessonNumber'=>trim((string)$hw['lesson_number']),
-                'acceptedLessonId'=>$hw['accepted_lesson_id'],'fileName'=>$hw['file_name'],'url'=>$downloadUrl,
-                'comment'=>$hw['comment'] ?? '','teacherFeedback'=>$hw['teacher_feedback'] ?? '',
-                'submittedAt'=>$submittedAt,'status'=>$hw['status']];
-        }
-        foreach($lessons as &$lesson){
-            $lesson['completedHomework']=[];
-            foreach($submittedHomework as $hw){
-                $sameAssignedLesson=!empty($hw['acceptedLessonId'])&&$hw['acceptedLessonId']===$lesson['id'];
-                $sameLessonNumber=empty($hw['acceptedLessonId'])&&$hw['courseId']===$lesson['courseId']&&$hw['lessonNumber']===(string)$lesson['num'];
-                if($sameAssignedLesson||$sameLessonNumber)$lesson['completedHomework'][]=$hw;
-            }
-        }
-        unset($lesson);
-
         $q=$pdo->prepare('SELECT m.* FROM materials m WHERE '.$filter.' ORDER BY m.sort_order,m.id');$q->execute($filterArgs);
         foreach($q->fetchAll() as $m){$course='';foreach($enrollments as $e)if($e['course_id']===$m['course_id']){$course=$e['course_code'];break;}$materials[]=['id'=>$m['id'],'title'=>$m['title'],'link'=>$m['url'],'sort'=>$m['category'] ?? '', 'course'=>$course];}
 
