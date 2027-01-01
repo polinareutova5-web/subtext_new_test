@@ -1288,124 +1288,66 @@ function renderCourseData() {
 
 // ================= ЗАГРУЗКА ДОМАШНЕГО ЗАДАНИЯ =================
 const MAX_HOMEWORK_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_HOMEWORK_FILES_PER_BATCH = 5;
 
 function handleHomeworkFileChange(input) {
-  const file = input?.files?.[0];
+  const files = Array.from(input?.files || []);
   const nameEl = document.getElementById("homework-file-name");
   if (!nameEl) return;
-  if (!file) {
-    nameEl.textContent = "";
-    return;
-  }
-  if (file.size > MAX_HOMEWORK_UPLOAD_BYTES) {
+  if (files.length > MAX_HOMEWORK_FILES_PER_BATCH || files.some(file => file.size > MAX_HOMEWORK_UPLOAD_BYTES)) {
     input.value = "";
-    nameEl.textContent = "Файл больше 10 МБ. Пожалуйста, выберите файл меньшего размера.";
+    nameEl.textContent = "Можно выбрать до 5 файлов, каждый размером не более 10 МБ.";
     return;
   }
-  nameEl.textContent = file.name + " · " + (file.size / (1024 * 1024)).toFixed(2) + " МБ";
+  nameEl.textContent = files.length ? files.map(file => file.name + " · " + (file.size / (1024 * 1024)).toFixed(2) + " МБ").join(" | ") : "";
 }
 window.handleHomeworkFileChange = handleHomeworkFileChange;
 
 async function submitHomework(event) {
   event.preventDefault();
-  const form = document.getElementById("homework-upload-form");
-  const courseSelect = document.getElementById("homework-course");
-  const lessonInput = document.getElementById("homework-lesson");
-  const commentInput = document.getElementById("homework-comment");
-  const fileInput = document.getElementById("homework-file");
-  const button = document.getElementById("homework-submit-btn");
-  const status = document.getElementById("homework-upload-status");
-  const file = fileInput?.files?.[0];
-  const course = courseSelect?.value || "";
-
-  if (!userId) {
-    status.textContent = "Не удалось определить ученика. Перезагрузите кабинет.";
-    return;
-  }
-  if (!course || !(cabinetData?.user?.courses || []).some(item => normalizeCourseName(item) === normalizeCourseName(course))) {
-    status.textContent = "Выберите предмет, который привязан к вашему аккаунту.";
-    courseSelect?.focus();
-    return;
-  }
-  if (!lessonInput?.value.trim()) {
-    status.textContent = "Укажите номер урока.";
-    lessonInput?.focus();
-    return;
-  }
-  if (!file) {
-    status.textContent = "Прикрепите файл с домашним заданием.";
-    return;
-  }
-  if (file.size > MAX_HOMEWORK_UPLOAD_BYTES) {
-    status.textContent = "Файл больше 10 МБ. Выберите файл меньшего размера.";
-    return;
-  }
-
-  button.disabled = true;
-  status.textContent = "Загружаем файл…";
+  const form=document.getElementById("homework-upload-form"),courseSelect=document.getElementById("homework-course"),lessonInput=document.getElementById("homework-lesson"),commentInput=document.getElementById("homework-comment"),fileInput=document.getElementById("homework-file"),button=document.getElementById("homework-submit-btn"),status=document.getElementById("homework-upload-status");
+  const files=Array.from(fileInput?.files||[]),course=courseSelect?.value||"";
+  if(!userId){status.textContent="Не удалось определить ученика. Перезагрузите кабинет.";return;}
+  if(!course||(cabinetData?.user?.courses||[]).every(item=>normalizeCourseName(item)!==normalizeCourseName(course))){status.textContent="Выберите предмет, который привязан к вашему аккаунту.";courseSelect?.focus();return;}
+  if(!lessonInput?.value.trim()){status.textContent="Укажите номер урока.";lessonInput?.focus();return;}
+  if(!files.length){status.textContent="Прикрепите хотя бы один файл.";return;}
+  if(files.length>MAX_HOMEWORK_FILES_PER_BATCH||files.some(file=>file.size>MAX_HOMEWORK_UPLOAD_BYTES)){status.textContent="Можно выбрать до 5 файлов, каждый размером не более 10 МБ.";return;}
+  button.disabled=true;
+  let sent=0;
   try {
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(new Error("Не удалось прочитать файл."));
-      reader.readAsDataURL(file);
-    });
-    const fileBase64 = dataUrl.split(",")[1];
-    const response = await authorizedFetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({
-        action: "submit_homework",
-        userId,
-        course,
-        lessonNum: lessonInput.value.trim(),
-        text: commentInput?.value.trim() || "",
-        fileName: file.name,
-        fileBase64
-      })
-    });
-    const result = await response.json();
-    if (!result.success) throw new Error(result.error || "Не удалось отправить домашнее задание.");
-    status.textContent = "Готово! Домашнее задание отправлено преподавателю.";
+    for(const file of files){
+      status.textContent="Загружаем файл "+(sent+1)+" из "+files.length+"…";
+      const dataUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||""));reader.onerror=()=>reject(new Error("Не удалось прочитать файл "+file.name));reader.readAsDataURL(file);});
+      const response=await authorizedFetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"submit_homework",userId,course,lessonNum:lessonInput.value.trim(),text:commentInput?.value.trim()||"",fileName:file.name,fileBase64:dataUrl.split(",")[1]})});
+      const result=await response.json();
+      if(!result.success)throw new Error("Файл «"+file.name+"»: "+(result.error||"не удалось отправить."));
+      sent++;
+    }
+    status.textContent="Готово! Отправлено файлов: "+sent+". Каждый файл отображается отдельной записью в истории.";
     form.reset();
-    const fileNameEl = document.getElementById("homework-file-name");
-    if (fileNameEl) fileNameEl.textContent = "";
+    const fileNameEl=document.getElementById("homework-file-name");if(fileNameEl)fileNameEl.textContent="";
     renderHomeworkCourseOptions();
     loadHomeworkHistory();
-  } catch (err) {
+  } catch(err) {
     console.error(err);
-    status.textContent = err.message || "Ошибка при отправке. Попробуйте ещё раз.";
-  } finally {
-    button.disabled = false;
-  }
+    status.textContent="Отправлено файлов: "+sent+". "+(err.message||"Ошибка при отправке. Остальные файлы можно отправить повторно.");
+    loadHomeworkHistory();
+  } finally {button.disabled=false;}
 }
 window.submitHomework = submitHomework;
 
 async function loadHomeworkHistory() {
-  const root = document.getElementById("homework-history-list");
-  if (!root || !userId) return;
-  root.innerHTML = '<p class="muted">Загружаем историю…</p>';
+  const root=document.getElementById("homework-history-list");
+  if(!root||!userId)return;
+  root.innerHTML='<p class="muted">Загружаем историю…</p>';
   try {
-    const response = await authorizedFetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=UTF-8" },
-      body: JSON.stringify({ action: "get_homework_history", userId })
-    });
-    const data = await response.json();
-    if (!response.ok || !data.success) throw new Error(data.error || "Не удалось загрузить историю.");
-    root.innerHTML = data.homework.length ? data.homework.map(item =>
-      '<article class="homework-history-item"><div class="homework-history-head"><strong>' +
-      escapeHtml(getCourseLabel(item.course)) + ' · урок ' + escapeHtml(item.lesson_number) +
-      '</strong><span class="homework-history-status">' + escapeHtml(item.status) + '</span></div>' +
-      '<p>' + escapeHtml(item.comment || "Комментарий не добавлен.") + '</p>' +
-      (item.file_name ? '<p class="muted">Файл: ' + escapeHtml(item.file_name) + (item.status === "Проверено" ? ' · <a href="../api/student-homework-file.php?id=' + encodeURIComponent(item.id) + '" target="_blank" rel="noopener">Выполненное домашнее задание</a>' : '') + '</p>' : '') +
-      (item.teacher_feedback ? '<div class="homework-feedback"><strong>Комментарий преподавателя:</strong><p>' + escapeHtml(item.teacher_feedback) + '</p></div>' : '') +
-      '<small class="muted">' + escapeHtml(item.submitted_at || "") + '</small></article>'
-    ).join("") : '<p class="muted">Вы ещё не отправляли домашние задания.</p>';
-  } catch (error) {
-    root.innerHTML = '<p class="muted">' + escapeHtml(error.message) + '</p>';
-  }
+    const response=await authorizedFetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},body:JSON.stringify({action:"get_homework_history",userId})});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw new Error(data.error||"Не удалось загрузить историю.");
+    root.innerHTML=data.homework.length?data.homework.map(item=>'<article class="homework-history-item"><div class="homework-history-head"><strong>'+escapeHtml(getCourseLabel(item.course))+' · урок '+escapeHtml(item.lesson_number)+'</strong><span class="homework-history-status">'+escapeHtml(item.status)+'</span></div><p>'+escapeHtml(item.comment||"Комментарий не добавлен.")+'</p>'+(item.file_name?'<p class="muted">Файл: '+escapeHtml(item.file_name)+(item.status==="Проверено"?' · <a href="../api/student-homework-file.php?id='+encodeURIComponent(item.id)+'" target="_blank" rel="noopener">Открыть файл</a>':'')+'</p>':'')+(item.teacher_feedback?'<div class="homework-feedback"><strong>Комментарий преподавателя:</strong><p>'+escapeHtml(item.teacher_feedback)+'</p></div>':'')+'<small class="muted">'+escapeHtml(item.submitted_at||"")+'</small></article>').join(""):'<p class="muted">Вы ещё не отправляли домашние задания.</p>';
+  } catch(error){root.innerHTML='<p class="muted">'+escapeHtml(error.message)+'</p>';}
 }
+window.loadHomeworkHistory = loadHomeworkHistory;
 window.loadHomeworkHistory = loadHomeworkHistory;
 
 
