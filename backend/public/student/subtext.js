@@ -1203,8 +1203,10 @@ function renderCourseData() {
             homeworkLink ? `<a href="${escapeAttr(homeworkLink)}" target="_blank" rel="noopener" class="lesson-btn lesson-action-btn">ДЗ</a>` : "",
           ].filter(Boolean).join("");
 
+          const topic = String(l.title || "").trim();
           return `<div class="lesson-card">
           <strong>Урок ${escapeHtml(l.num)}</strong>
+          ${topic ? `<span class="lesson-topic">${escapeHtml(topic)}</span>` : ""}
           <div class="lesson-actions">${actions || '<span style="opacity:.6">Ссылки пока не добавлены</span>'}</div>
         </div>`;
         }).join("")
