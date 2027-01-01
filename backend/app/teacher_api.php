@@ -97,7 +97,7 @@ function teacherApi(string $action,array $input): never {
     // Student management is shared with every teacher; platform/course/staff administration remains owner/admin only.
     if(str_starts_with($action,'teacher_admin_')){
         $studentManagementActions=['teacher_admin_get_overview','teacher_admin_create_student','teacher_admin_enroll_student',
-            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_homework_lesson','teacher_admin_update_booking','teacher_admin_delete_booking','teacher_admin_set_badge'];
+            'teacher_admin_update_student','teacher_admin_delete_student','teacher_admin_restore_student','teacher_admin_reset_student_password','teacher_admin_get_student_detail','teacher_admin_update_student_avatar','teacher_admin_update_student_lesson_link','teacher_admin_update_booking','teacher_admin_delete_booking','teacher_admin_set_badge'];
         $isOwnerAdmin=in_array($teacher['account_type'],['owner','admin'],true);
         if(!$isOwnerAdmin&&!in_array($action,$studentManagementActions,true)){
             jsonResponse(['success'=>false,'error'=>'У вас нет доступа к этому действию.'],403);
@@ -218,41 +218,6 @@ function teacherApi(string $action,array $input): never {
             }catch(DomainException $e){if($pdo->inTransaction())$pdo->rollBack();jsonResponse(['success'=>false,'error'=>$e->getMessage()],404);}
             catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
             jsonResponse(['success'=>true]);
-        }
-
-        if($action==='teacher_admin_update_homework_lesson'){
-            $homeworkId=trim((string)($input['homeworkId']??''));$lessonId=trim((string)($input['lessonId']??''));
-            if($homeworkId==='')jsonResponse(['success'=>false,'error'=>'Не выбрана домашняя работа.'],400);
-            $q=db()->prepare('SELECT id,student_id,course_id,status FROM homework_submissions WHERE id=? LIMIT 1');
-            $q->execute([$homeworkId]);$homework=$q->fetch();
-            if(!$homework)jsonResponse(['success'=>false,'error'=>'Работа не найдена.'],404);
-            $enrol=db()->prepare('SELECT 1 FROM student_courses WHERE student_id=? AND course_id=? AND status="active" LIMIT 1');
-            $enrol->execute([$homework['student_id'],$homework['course_id']]);
-            if(!$enrol->fetchColumn())jsonResponse(['success'=>false,'error'=>'Предмет этой работы больше не назначен ученику.'],403);
-            if($homework['status']!=='Проверено')jsonResponse(['success'=>false,'error'=>'Сначала примите домашнюю работу.'],409);
-            $targetLesson=null;
-            if($lessonId!==''){
-                $q=db()->prepare('SELECT l.id FROM lessons l
-                    WHERE l.id=? AND l.course_id=?
-                    AND (NOT EXISTS(SELECT 1 FROM lesson_assignments la0 WHERE la0.lesson_id=l.id)
-                         OR EXISTS(SELECT 1 FROM lesson_assignments la1 WHERE la1.lesson_id=l.id AND la1.student_id=?))
-                    LIMIT 1');
-                $q->execute([$lessonId,$homework['course_id'],$homework['student_id']]);$targetLesson=$q->fetchColumn();
-                if(!$targetLesson)jsonResponse(['success'=>false,'error'=>'Этот урок не относится к предмету ученика или недоступен ему.'],400);
-            }
-            try {
-                db()->prepare('UPDATE homework_submissions SET accepted_lesson_id=? WHERE id=? AND student_id=? AND status="Проверено"')
-                    ->execute([$targetLesson,$homeworkId,$homework['student_id']]);
-            } catch(Throwable $e) {
-                error_log('Subtext homework lesson link database update failed: '.$e->getMessage());
-                jsonResponse(['success'=>false,'error'=>'Не удалось сохранить привязку к уроку. Техническая ошибка записана в журнал.'],500);
-            }
-            try {
-                audit($actor,'teacher.homework_lesson_link_updated','homework_submission',$homeworkId,['lesson_id'=>$targetLesson]);
-            } catch(Throwable $e) {
-                error_log('Subtext homework lesson link audit failed: '.$e->getMessage());
-            }
-            jsonResponse(['success'=>true,'lessonId'=>$targetLesson]);
         }
 
         if($action==='teacher_admin_update_student_lesson_link'){
