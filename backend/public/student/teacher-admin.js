@@ -60,30 +60,32 @@ window.loadTab = async function () {
 
   await teacherAdminBaseLoadTab();
 
-  if (activeTab === "content") {
+  if (activeTab === "materials") {
     const root = document.getElementById("content");
+    document.getElementById("section-title").textContent = "Материалы";
     try {
-      const data = await api("teacher_get_content", {course: course()});
-      const sections = [
-        ["Материалы", "material", data.materials, x => x.title],
-        ["Магазин", "shop", data.shop, x => x.title + " · " + x.price + " мон."]
-      ];
-      const cache = {};
-      root.innerHTML = sections.map(s => {
-        const title = s[0], type = s[1], rows = s[2], label = s[3];
-        return '<h3>' + title + ' <button data-add-type="' + type + '">+ Добавить</button></h3>' +
-          (rows.length ? rows.map(item => {
-            cache[item.id] = item;
-            return '<article class="item"><span>' + esc(label(item)) + '</span><div class="toolbar">' +
-              '<button data-edit-type="' + type + '" data-edit-id="' + esc(item.id) + '">Изменить</button>' +
-              '<button class="danger" data-delete-type="' + type + '" data-delete-id="' + esc(item.id) + '">Удалить</button>' +
-              '</div></article>';
-          }).join("") : '<div class="muted">Нет записей.</div>');
-      }).join("");
-      root.querySelectorAll("[data-add-type]").forEach(b => b.addEventListener("click", () => teacherEditContent(b.dataset.addType, null, {})));
-      root.querySelectorAll("[data-edit-id]").forEach(b => b.addEventListener("click", () => teacherEditContent(b.dataset.editType, b.dataset.editId, cache[b.dataset.editId] || {})));
-      root.querySelectorAll("[data-delete-id]").forEach(b => b.addEventListener("click", () => teacherDeleteContent(b.dataset.deleteType, b.dataset.deleteId)));
-    } catch (e) { root.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; }
+      const data = await api("teacher_get_content", {course:course()});
+      const rows = data.materials || [];
+      const cache = Object.fromEntries(rows.map(x => [String(x.id),x]));
+      root.innerHTML = '<div class="student-section-heading"><h3>Библиотека материалов</h3><button id="material-add" class="student-add-button">＋ Добавить материал</button></div><div id="material-list">' + (rows.length ? rows.map(item => '<article class="item material-admin-row"><div><strong>'+esc(item.title)+'</strong><div class="admin-hint">'+esc(item.category||"Без фильтра")+'</div></div><div class="toolbar"><a class="material-open-button" href="'+esc(item.url)+'" target="_blank" rel="noopener">Открыть</a><button type="button" class="student-edit-icon" data-material-edit="'+esc(item.id)+'" title="Редактировать">✎</button></div></article>').join("") : '<div class="empty">Материалов пока нет.</div>') + '</div><section id="material-editor" class="admin-section hidden"></section>';
+      const editor=root.querySelector("#material-editor");
+      const openForm=(item={})=>{
+        editor.classList.remove("hidden");
+        editor.innerHTML='<h3>'+(item.id?"Изменить материал":"Добавить материал")+'</h3><form id="material-form" class="admin-form"><label>Название материала</label><input name="title" maxlength="255" required value="'+esc(item.title||"")+'"><label>Фильтр</label><input name="category" maxlength="100" value="'+esc(item.category||"")+'" placeholder="Например, Учебники, Конспекты, Журналы"><label>Ссылка на материал</label><input name="url" type="url" required value="'+esc(item.url||"")+'" placeholder="https://…"><div class="toolbar"><button type="submit">Сохранить</button><button type="button" class="danger" id="material-cancel">Отмена</button>'+(item.id?'<button type="button" class="danger" id="material-delete">Удалить</button>':"")+'</div><p id="material-form-status" class="admin-hint"></p></form>';
+        editor.querySelector("#material-cancel").onclick=()=>{editor.classList.add("hidden");editor.innerHTML="";};
+        editor.querySelector("#material-form").onsubmit=async event=>{event.preventDefault();const f=event.currentTarget,btn=f.querySelector('[type="submit"]'),status=f.querySelector("#material-form-status");btn.disabled=true;status.textContent="Сохраняем…";try{await api("teacher_save_material",{course:course(),id:item.id||undefined,title:f.elements.title.value.trim(),category:f.elements.category.value.trim(),url:f.elements.url.value.trim()});await loadTab();}catch(e){status.textContent=e.message;btn.disabled=false;}};
+        const del=editor.querySelector("#material-delete"); if(del) del.onclick=async()=>{if(!confirm("Удалить этот материал?"))return;try{await api("teacher_save_material",{course:course(),id:item.id,operation:"delete"});await loadTab();}catch(e){alert(e.message);}};
+        editor.scrollIntoView({behavior:"smooth",block:"nearest"});
+      };
+      root.querySelector("#material-add").onclick=()=>openForm();
+      root.querySelectorAll("[data-material-edit]").forEach(btn=>btn.onclick=()=>openForm(cache[btn.dataset.materialEdit]||{}));
+    } catch(e) {root.innerHTML='<p class="error">'+esc(e.message)+'</p>';}
+    return;
+  }
+  if (activeTab === "shop") {
+    const root=document.getElementById("content"); document.getElementById("section-title").textContent="Магазин";
+    try {const data=await api("teacher_get_content",{course:course()});const rows=data.shop||[],cache={};root.innerHTML='<h3>Магазин за монеты</h3><button data-add-type="shop">＋ Добавить товар</button>'+(rows.length?rows.map(item=>{cache[item.id]=item;return '<article class="item"><strong>'+esc(item.title)+'</strong><p>'+esc(item.price)+' монет</p><div class="toolbar"><button data-edit-id="'+esc(item.id)+'">Изменить</button><button class="danger" data-delete-id="'+esc(item.id)+'">Удалить</button></div></article>';}).join(""):'<div class="empty">Товаров пока нет.</div>');root.querySelector("[data-add-type]").onclick=()=>teacherEditContent("shop",null,{});root.querySelectorAll("[data-edit-id]").forEach(btn=>btn.onclick=()=>teacherEditContent("shop",btn.dataset.editId,cache[btn.dataset.editId]||{}));root.querySelectorAll("[data-delete-id]").forEach(btn=>btn.onclick=()=>teacherDeleteContent("shop",btn.dataset.deleteId));}catch(e){root.innerHTML='<p class="error">'+esc(e.message)+'</p>';}
+    return;
   }
 
   if (activeTab === "schedule") {
@@ -584,7 +586,7 @@ async function teacherOpenStudentCard(studentId) {
       '<article class="student-detail-stat"><small>Осталось уроков</small><div class="student-editable"><strong class="student-inline-value">' + esc(s.lessons_remaining ?? "—") + '</strong><button type="button" class="student-edit-icon" data-student-field="lessonsRemaining" aria-label="Изменить количество уроков" title="Изменить">✎</button></div></article>' + '<article class="student-detail-stat"><small>Ссылка на урок</small><div class="student-editable"><span class="student-inline-value">' + (personalLessonLink ? '<a href="' + esc(personalLessonLink) + '" target="_blank" rel="noopener">Открыть ссылку</a>' : '<span class="admin-hint">Не назначена</span>') + '</span><button type="button" class="student-edit-icon" data-student-field="lessonLink" aria-label="Изменить ссылку" title="Изменить">✎</button></div></article>' + progressCards + '</div></section>' +
       '<section class="student-detail-section"><div class="student-section-heading"><div><h3>Уроки</h3><p class="admin-hint">Уроки, презентации и домашние задания этого ученика.</p></div><button type="button" id="student-toggle-lesson-tools" class="student-add-button">＋ Добавить</button></div>' +
       (lessonRows || '<div class="admin-hint">Пока нет назначенных уроков.</div>') +
-      '<details class="student-lesson-tools" id="student-lesson-tools"><summary>Добавить новый урок или назначить существующий</summary><div class="student-lesson-tools-inner"><h4>Новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
+      '<details class="student-lesson-tools" id="student-lesson-tools"><div class="student-lesson-tools-inner"><h4>Новый урок этому ученику</h4><form id="student-new-lesson" class="admin-form">' +
       '<label>Предмет</label><select name="course" required>' + courseOptions + '</select><label>Номер урока</label><input name="number" required placeholder="Например, 1"><label>Название</label><input name="title" placeholder="Тема урока"><label>Ссылка на презентацию</label><input name="lessonUrl" type="url" placeholder="https://…"><label>Ссылка на домашнее задание</label><input name="homeworkUrl" type="url" placeholder="https://…"><button type="submit">Создать и назначить ученику</button></form>' +
       '<h4>Назначить существующий урок</h4><div class="toolbar"><select id="existing-lesson-course">' + courseOptions + '</select><select id="existing-lesson-choice"><option value="">Сначала выберите предмет</option></select><button type="button" id="assign-existing-lesson">Назначить</button></div></div></details></section>' +
       '<section class="student-detail-section"><h3>История домашних заданий</h3>' + (homeworkRows || '<div class="admin-hint">Отправленных работ пока нет.</div>') + '</section>' +
